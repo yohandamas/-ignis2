@@ -826,7 +826,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.221</span>
+      <span id="buildVersionTop" class="build-version-top">v.222</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -2478,6 +2478,7 @@ function computedCounts(ev){
   const votes = state.data.votes[ev.id] || {};
   let female=0, male=0, gwaeAttend=0, naeAttend=0, liveAbsent=0, waitRegular=0, waitConsecutive=0, waitGwaeReview=0, waitLateRequest=0, waitGwaeWait=0, waitGenderWait=0, waitPreclose=0, waitLate=0;
   const hiddenAttendees = [];
+  const adminSlotNames = []; // v222: 관리이사(운영진) 추가 참석 자리 — 정원·성별 인원에 포함되지 않음
   const inviteNames = [];
   const guestPendingNames = [];
   const femaleNames = [], maleNames = [], absentNames = [];
@@ -2486,6 +2487,10 @@ function computedCounts(ev){
     const entry = { name, ts: v.ts || 0, district: v.district || '', adminDemoted: !!v.adminDemoted }; // v204: 운영진이 참석자를 대기로 내렸는지 표시
     if(v.status==='attend' && v.isInvite){
       inviteNames.push(Object.assign({}, entry, { gender: v.gender || '', displayName: v.displayName || null, invitedBy: v.invitedBy || null }));
+      return;
+    }
+    if(v.status==='attend' && (v.adminSlot || v.type === 'admin_slot')){
+      adminSlotNames.push(Object.assign({}, entry, { gender: v.gender || '' }));
       return;
     }
     if(v.status==='attend'){
@@ -2518,7 +2523,7 @@ function computedCounts(ev){
     absent: ev.absent + liveAbsent,
     waiting: ev.waiting + waitRegular + waitConsecutive + waitGwaeReview + waitLateRequest + waitGwaeWait + waitGenderWait + waitPreclose + waitLate,
     waitRegular, waitConsecutive, waitGwaeReview, waitLateRequest, waitGwaeWait, waitLate,
-    hiddenAttendees, regularTotal, guestPendingNames,
+    hiddenAttendees, adminSlotNames, regularTotal, guestPendingNames,
     isFull: regularTotal >= ev.max_players,
     doublesReady: (female + male) >= 4,
     doublesMale: male >= 4,
@@ -3990,6 +3995,21 @@ function renderAttendSubBoxes(femaleNames, maleNames){
   return `<div class="sub-boxes ${colClass}">${boxes.join('')}</div>`;
 }
 
+// v222: 관리이사(운영진) 추가 참석 자리 — 평소엔 안 보이다가, 정원이 가득 차면 운영진에게만 빈 자리가 보이고
+// 운영진이 한 명이라도 들어가면 회원들에게도 보임. (남·여 각 1자리, 정원/성별 인원에 포함되지 않음)
+function renderAdminSlotBanner(ev, counts){
+  if(isDawnEvent(ev)) return '';
+  const names = counts.adminSlotNames || [];
+  const canSee = names.length > 0 || ((state.myIsStaff || hasAdminPower()) && counts.isFull);
+  if(!canSee) return '';
+  const chips = names.length
+    ? names.map(e => `<b>${escapeHtml(e.name)}</b><span style="font-size:11px;opacity:.7;">(${e.gender||''})</span>`).join(' · ')
+    : '<span style="opacity:.6;">비어있음</span>';
+  const emptyG = ['남','여'].filter(g => !names.some(e => e.gender === g));
+  const hint = ((state.myIsStaff || hasAdminPower()) && emptyG.length) ? `<div style="font-size:11px;opacity:.75;margin-top:3px;">운영진은 참석 버튼을 누르면 이 자리(${emptyG.join('·')} 각 1자리)로 들어갈 수 있어요. 일반 참석도 가능해요.</div>` : '';
+  return `<div class="admin-slot-banner" style="margin:8px 0;padding:8px 10px;border:1.5px dashed var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--accent-dark);font-size:13px;line-height:1.5;">* 관리이사(운영진) 추가 참석 : ${chips}${hint}</div>`;
+}
+
 function renderNameChips(entries, suffix, showDistrict, eventId, startIdx){
   suffix = suffix || '';
   startIdx = startIdx || 0; // 대기목록 통합렌더링시 번호를 이어서 매기기 위한 시작번호(기본 0)
@@ -4207,6 +4227,7 @@ function renderEventCard(ev){
       </div>` : ''}
     </div>
     ${districtLine}
+    ${renderAdminSlotBanner(ev, counts)}
     <div class="attend-boxes ${counts.doublesReady ? 'doubles-ready' : ''}">
       ${isDawnEvent(ev) ? (() => {
         // ⚠️ 새벽코트 시범운영: 남녀를 통합해서 하나의 "참석" 박스로 보여줌.
@@ -5671,8 +5692,17 @@ async function setVote(eventId, status, gender){
       // ⚠️ 운영진(staff)·새벽관리자(VIP3)는 정원이 다 차도 항상 참석 가능 — 예전엔 hidden:true(★히든 표시, 성별당 인원제한)로
       // 처리했으나, "히든이 아니라 일반 참석자와 똑같이 명단에 보이면서, 인원제한 없이 언제나 참석 가능하게 해달라"는
       // 요청에 따라 숨김 처리와 그 인원제한을 완전히 제거함 — 정원을 그냥 넘어서는 일반 참석자로 취급
-      votes[state.myName] = { status:'attend', gender: g, district: state.myDistrict, hidden, lateArrival:false, lateMinutes:null, ts: Date.now() };
-      pushNotification(`${state.myName}님 ${label} 참석 체크${hidden ? ' (히든)' : ''}`, {eventId, actor: state.myName});
+      // v222: 정원이 가득 찬 일정에 운영진이 신청하면 "관리이사(운영진) 추가 참석 자리"(성별당 1자리)로 들어갈 수 있음
+      //  - 관리이사 직책은 자동 배정, 그 외 운영진은 선택(취소 = 일반 참석) / 이미 일반 참석 중이면 그대로 둠
+      let useSlot = false;
+      if(wouldBeFull && state.myIsStaff && !isDawnEvent(ev) && !(existing && existing.status === 'attend' && existing.type !== 'admin_slot')){
+        const slotTaken = counts.adminSlotNames.some(e => e.gender === g && e.name !== state.myName);
+        if(!slotTaken){
+          useSlot = state.myRole === '관리이사' ? true : confirm(`정원이 가득 찼어요. 「관리이사(운영진) 추가 참석 자리」(${g}자 1자리)로 참석할까요?\n\n확인 = 추가 참석 자리 / 취소 = 일반 참석(정원 초과 참석)`);
+        }
+      }
+      votes[state.myName] = { status:'attend', gender: g, district: state.myDistrict, hidden: useSlot ? true : hidden, type: useSlot ? 'admin_slot' : undefined, lateArrival:false, lateMinutes:null, ts: Date.now() };
+      pushNotification(`${state.myName}님 ${label} ${useSlot ? '관리이사 추가 참석 자리로 참석' : '참석 체크'}${hidden ? ' (히든)' : ''}`, {eventId, actor: state.myName});
       checkFirstAttendance(state.myName);
     }
   } else {
