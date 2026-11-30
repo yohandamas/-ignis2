@@ -826,7 +826,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.222</span>
+      <span id="buildVersionTop" class="build-version-top">v.223</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -3684,7 +3684,8 @@ async function pollForUpdates(){
     const { data, error } = await sb.from('ignis_state').select('value').eq('key', STATE_ROW_KEY).maybeSingle();
     if(error) throw error;
     const asString = data && data.value ? JSON.stringify(data.value) : null;
-    if(asString && asString !== lastDataSnapshot && !userIsInteracting){
+    const hasUnsaved = Object.keys(pendingDirtyKeys).some(k => pendingDirtyKeys[k] && pendingDirtyKeys[k].size > 0); // v223: 저장 대기 중인 변경이 있으면 서버값으로 덮어쓰지 않음
+    if(asString && asString !== lastDataSnapshot && !userIsInteracting && !hasUnsaved){
       lastDataSnapshot = asString;
       const preservedVotes = state.data.votes;
       const preservedComments = state.data.comments;
@@ -6376,8 +6377,44 @@ async function editOccurrence(eventId){
     markDirty('eventOverrides', eventId);
     pushNotification(`${state.myName}(관리자)님이 ${shortEventLabel(ev)} 일정(이 날짜만)의 시간/코트를 수정했습니다. (반복 일정 자체는 유지)`);
   }
-  await saveData();
+  await saveAndVerify(`일정 시간/코트 수정 (${ev.event_date})`, v => {
+    const o = v.eventOverrides && v.eventOverrides[eventId];
+    if(o) return o.startTime === newStart && o.endTime === newEnd;
+    const tt = (v.templates || []).find(x => x.id === ev.templateId);
+    return !!tt && tt.startTime === newStart && tt.endTime === newEnd;
+  });
   renderAll();
+}
+
+// v223: 일정 삭제·수정처럼 "저장돼야 하는" 관리자 작업 — 저장 후 서버에서 다시 읽어 실제 반영됐는지 확인하고,
+// 실패하면 조용히 넘어가지 않고 알림(예전엔 저장 실패가 화면에 안 보이고 20초 뒤 서버값으로 되돌아가 "원상복귀"처럼 보였음)
+function showSavedToast(msg){
+  try{
+    const el = document.createElement('div');
+    el.textContent = msg;
+    el.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:var(--accent-dark,#1b5e20);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw;text-align:center;';
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 2600);
+  }catch(e){}
+}
+
+async function saveAndVerify(label, checkFn){
+  let ok = false;
+  for(let i = 0; i < 3 && !ok; i++){
+    if(i > 0) await new Promise(r => setTimeout(r, 700));
+    if(!(await saveData())) continue;
+    try{
+      const { data: fresh } = await sb.from('ignis_state').select('value').eq('key', STATE_ROW_KEY).maybeSingle();
+      ok = !!(fresh && fresh.value && checkFn(fresh.value));
+    }catch(e){ ok = false; }
+  }
+  if(!ok){
+    alert(`⚠️ "${label}" 이(가) 서버에 저장되지 않았어요.\n\n화면은 곧 서버 기준으로 되돌아갑니다. 네트워크를 확인하고 한 번 더 시도해 주세요. (계속 안 되면 새로고침 후 다시)`);
+    try{ lastDataSnapshot = null; await pollForUpdates(); }catch(e){}
+  } else {
+    showSavedToast(`✅ ${label} — 서버 저장 확인됨`);
+  }
+  return ok;
 }
 
 async function skipOccurrence(eventId){
@@ -6422,7 +6459,12 @@ async function skipOccurrence(eventId){
     state.data.removedTemplateIds.push(t.id); // removedTemplateIds는 saveData()가 자동으로 합집합 병합함(markDirty 불필요)
     pushNotification(`${state.myName}(관리자)님이 "${t.title}" 반복일정 전체를 삭제했습니다.`);
   }
-  await saveData();
+  const tid = t ? t.id : null, endD = t ? t.endDate : null;
+  await saveAndVerify(`${choice} (${ev ? ev.event_date : ''})`, v => {
+    if(choice === '이 날짜만') return !!(v.skippedDates && v.skippedDates[eventId]);
+    if(choice === '이 날짜부터 이후 전체') return !!(v.templates || []).find(x => x.id === tid && x.endDate === endD);
+    return !(v.templates || []).some(x => x.id === tid) || (v.removedTemplateIds || []).includes(tid);
+  });
   renderAll();
 }
 
