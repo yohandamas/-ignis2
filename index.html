@@ -826,7 +826,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.223</span>
+      <span id="buildVersionTop" class="build-version-top">v.224</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -1058,7 +1058,7 @@
     <div id="socialAdminList"></div>
   </div></details>
   <details class="admin-collapse" id="addEventForm"><summary class="admin-collapse-head">➕ 일정 추가</summary><div class="admin-collapse-body">
-    <div class="qc-quick-row"><button type="button" id="formQuickCourtBtn">🎾 1회 코트 일정 빠른추가</button><button type="button" id="formQuickSocialBtn" class="social">🍻 모임·행사 추가</button></div>
+    <div class="qc-quick-row" style="grid-template-columns:1fr 1fr 1fr;"><button type="button" id="formQuickCourtBtn">🎾 1회 코트 일정</button><button type="button" id="formUnion3Btn">🎾 유니온 3번 추가</button><button type="button" id="formQuickSocialBtn" class="social">🍻 모임·행사</button></div>
     <div class="hint" style="margin:0 0 8px;">아래는 매주 반복되는 정기 코트 일정 등록용이에요.</div>
     <div class="field">제목<input id="newTitle" placeholder="예: 유니온 저녁" style="min-width:120px"></div>
     <div class="field">지역
@@ -1085,8 +1085,22 @@
     <div class="hint">코트당 정원 6명 기준으로 자동 계산됩니다(유니온 3번코트 포함 복수코트는 확보 전까지 임시 축소, 확보 후 정상 정원). 반복 일정은 올해 12월 31일까지 생성됩니다. 특정 날짜를 입력하면 그 날 하루만 생성돼요. 월례대회처럼 여러 코트를 묶어 큰 규모로 진행할 땐 "코트" 칸에 콤마로 여러 코트를 입력하고(예: 1,2,3), "정원 직접 지정"에 실제 참석 규모(예: 40)를 넣어주세요.</div>
   </div></details>
   <!-- v205→v206: 일정 빠른 추가(1회성) — 일반 일정과 똑같이 올라가고, 특수이벤트는 카드의 "✨ 특수이벤트"로 따로 지정 -->
-  <button id="quickSocialFab" class="qc-fab social" style="display:none;">🍻 모임</button>
-  <button id="quickCourtFab" class="qc-fab" style="display:none;">➕ 일정</button>
+  <button id="quickSocialFab" class="qc-fab social" style="display:none !important;">🍻 모임</button>
+  <button id="quickCourtFab" class="qc-fab" style="display:none;">➕ 추가</button>
+  <!-- v224: 유니온 3번 코트 추가(개인 예약 후 일정 올리기) -->
+  <div id="union3AddSheet" class="qc-dim" style="display:none;">
+    <div class="qc-sheet" role="dialog" aria-label="유니온 3번 코트 추가">
+      <div class="qc-grab"></div>
+      <div style="font-size:16px;font-weight:800;margin-bottom:4px;">🎾 유니온 3번 코트 추가</div>
+      <div class="hint" style="margin-bottom:10px;">예약한 날짜·시간·코트를 적으면 일정에 바로 올라가요. 같은 시간 유니온 일정이 이미 있으면 거기에 3번 코트가 더해져 정원이 늘어나요.</div>
+      <div class="field">날짜<input id="u3Date" type="date"></div>
+      <div style="display:flex;gap:8px;"><div class="field" style="flex:1">시작<input id="u3Start" type="time" value="19:00"></div><div class="field" style="flex:1">종료<input id="u3End" type="time" value="21:00"></div></div>
+      <div class="field">코트 번호<input id="u3Court" inputmode="numeric" value="3" placeholder="예: 3"></div>
+      <div class="field">예약자<select id="u3Booker"></select></div>
+      <button type="button" id="u3Submit" style="width:100%;border:0;background:var(--brand);color:#fff;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;margin-top:6px;">일정 올리기</button>
+      <button type="button" id="u3Cancel" style="width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px;font-size:14px;margin-top:6px;cursor:pointer;">닫기</button>
+    </div>
+  </div>
   <div id="quickCourtSheet" class="qc-dim" style="display:none;">
     <div class="qc-sheet" role="dialog" aria-label="일정 추가">
       <div class="qc-grab"></div>
@@ -1284,7 +1298,7 @@ function localIso(d){
 function todayIso(){ return localIso(new Date()); }
 const OFF_SEASON_MONTHS = [12, 1, 2]; // 비수기(겨울) — 필요시 조정
 // ===== v215: 운영 규칙(운영진이 사이트에서 직접 설정) — siteSettings.rules. 값이 없으면 아래 기본값(=기존 동작) =====
-const RULE_DEFAULTS = { consecOn:true, consecPromote:'auto', offMonths:OFF_SEASON_MONTHS, pongOn:false, pongSkipDawn:true, pongSkipWeekend:true, pongStaffExempt:true,
+const RULE_DEFAULTS = { consecOn:true, consecPromote:'auto', offMonths:OFF_SEASON_MONTHS, pongOn:false, pongPromoteH:0, pongSkipDawn:true, pongSkipWeekend:true, pongStaffExempt:true,
   limitOn:false, limitDays:7, limitStaffExempt:true, limitSpecialExempt:true,
   waitCloseOn:true, doublesWarnOn:true, sameDayWarnOn:true, sameDayWarnN:3, naeMin:3, perCourt:6, dawnBase:4, dawnFull:8, genderCapOn:true, genderCapN:0, union3Online:true, union3From:'2026-12-01' }; // v217 · v220: 유니온 3번 예약제
 function rules(){
@@ -1303,6 +1317,13 @@ function consecHold(ev){
   if(m === 'dayBefore') return Date.now() < new Date(ev.event_date + 'T12:00:00').getTime() - 86400000;
   return false;
 }
+// v224: 퐁당(연속 날짜) 대기 승급 시점 — pongPromoteH시간 전부터 자동 참석 가능. 0이면 ③ 연속 대기 승급 시점을 그대로 따름
+function pongHold(ev){
+  const h = Number(rules().pongPromoteH) || 0;
+  if(!h) return consecHold(ev);
+  return Date.now() < getEventDateTime(ev).getTime() - h * 3600000;
+}
+function pongPromoteHint(){ const h = Number(rules().pongPromoteH) || 0; return h ? `시작 ${h}시간 전부터` : consecPromoteHint(); }
 function consecPromoteHint(){ return { hour1:'시작 1시간 전에', noon:'당일 낮 12시 이후', dayBefore:'전날 낮 12시 이후' }[consecMode()]; }
 function isSpecialEv(ev){ return !!(ev && (ev.isSpecialEvent || ev.tournament)); }
 // 참석 가능 기간 제한: 막아야 하면 안내 문구, 아니면 null
@@ -1505,7 +1526,7 @@ function buildTemplates(){
 }
 
 function defaultData(){
-  return { templates: buildTemplates(), votes: {}, skippedDates: {}, capacityOverrides: {}, eventOverrides: {}, memberPins: {}, comments: {}, notifications: [], notifiedFlags: {}, fingerprintChecks: {}, extraMembers: [], removedMembers: {}, fingerprintExtraTargets: [], vip3Members: {}, vip3WelcomePending: {}, court3Confirmed: {}, tournamentMarks: {}, cancelStats: {}, sameDayCancelStats: {}, genderFlex: {}, preClosed: {}, inviteCourts: {}, inviteClosed: {}, genderClosed: {}, penalties: {}, feeStatus: {}, memberInfo: {}, court3Booked: {}, warnings: {}, monthlyChampions: {}, titleChoice: {}, pendingApproval: {}, removedTemplateIds: [], approvedAt: {}, districtOverrides: {}, staffOverrides: {}, wholeCancelled: {}, voteHistory: {}, ballStock: { '종합운동장': 0, '유니온': 0, '창고': 0 }, ballStockLastRefill: {}, ballRefillHistory: {}, socialEvents: {}, siteSettings: {} };
+  return { templates: buildTemplates(), votes: {}, skippedDates: {}, capacityOverrides: {}, eventOverrides: {}, memberPins: {}, comments: {}, notifications: [], notifiedFlags: {}, fingerprintChecks: {}, extraMembers: [], removedMembers: {}, fingerprintExtraTargets: [], vip3Members: {}, vip3WelcomePending: {}, court3Confirmed: {}, tournamentMarks: {}, cancelStats: {}, sameDayCancelStats: {}, genderFlex: {}, preClosed: {}, inviteCourts: {}, inviteClosed: {}, genderClosed: {}, penalties: {}, feeStatus: {}, memberInfo: {}, court3Booked: {}, courtBooker: {}, warnings: {}, monthlyChampions: {}, titleChoice: {}, pendingApproval: {}, removedTemplateIds: [], approvedAt: {}, districtOverrides: {}, staffOverrides: {}, wholeCancelled: {}, voteHistory: {}, ballStock: { '종합운동장': 0, '유니온': 0, '창고': 0 }, ballStockLastRefill: {}, ballRefillHistory: {}, socialEvents: {}, siteSettings: {} };
 }
 
 // v220: 관외→관내로 바뀐 회원도 지문체크 대상에 자동 추가(예전엔 신규 가입 때만 추가돼 정현모 누락)
@@ -1782,7 +1803,7 @@ async function saveData(){
         //  아무 저장이나 하면 다른 사람이 방금 바꾼 값을 되돌려버리는 문제가 있었음)
         // null 값은 "명시적으로 삭제됨"을 의미하며, 병합 후 실제로 키를 제거한다.
         const MERGE_MAP_FIELDS = ['memberPins','fingerprintChecks','court3Confirmed','genderFlex','preClosed',
-          'inviteCourts','inviteClosed','genderClosed','capacityOverrides','tournamentMarks','eventOverrides','cancelStats','sameDayCancelStats','notifiedFlags','feeStatus','memberInfo','court3Booked','skippedDates','monthlyChampions','pendingApproval','approvedAt','districtOverrides','staffOverrides','wholeCancelled','voteHistory','ballStock','ballStockLastRefill','ballRefillHistory','removedMembers','vip3Members','vip3WelcomePending','socialEvents','siteSettings'];
+          'inviteCourts','inviteClosed','genderClosed','capacityOverrides','tournamentMarks','eventOverrides','cancelStats','sameDayCancelStats','notifiedFlags','feeStatus','memberInfo','court3Booked','courtBooker','skippedDates','monthlyChampions','pendingApproval','approvedAt','districtOverrides','staffOverrides','wholeCancelled','voteHistory','ballStock','ballStockLastRefill','ballRefillHistory','removedMembers','vip3Members','vip3WelcomePending','socialEvents','siteSettings'];
         const MERGE_ARRAY_FIELDS = ['fingerprintExtraTargets'];
         MERGE_ARRAY_FIELDS.forEach(field => {
           // 배열 필드는 합집합으로 병합 (둘 중 하나라도 추가했으면 유지)
@@ -1946,6 +1967,7 @@ function generateInstances(templates, startDate, days, skippedDates, capacityOve
         genderCaps: cap.genderCaps,
         tournament: cap.tournament,
         union3: u3,
+        booker: (state.data && state.data.courtBooker && state.data.courtBooker[id]) || null, // v224: 코트 예약자
         isSpecialEvent: !!t.specificDate && !t.quick, // v206: 새로 올리는 1회성 일정(quick)은 일반 일정과 똑같이 표시 — 특수이벤트는 카드의 "✨ 특수이벤트" 버튼으로 따로 지정
         attend:0, absent:0, waiting:0, manager:'서힘찬'
       });
@@ -2482,6 +2504,7 @@ function computedCounts(ev){
   const inviteNames = [];
   const guestPendingNames = [];
   const femaleNames = [], maleNames = [], absentNames = [];
+  const waitPongNames = []; let waitPong = 0;
   const waitRegularNames = [], waitConsecutiveNames = [], waitGwaeReviewNames = [], waitLateRequestNames = [], waitGwaeWaitNames = [], waitGenderWaitNames = [], waitPrecloseNames = [], waitLateNames = [], waitLessonNames = [];
   Object.entries(votes).forEach(([name, v]) => {
     const entry = { name, ts: v.ts || 0, district: v.district || '', adminDemoted: !!v.adminDemoted }; // v204: 운영진이 참석자를 대기로 내렸는지 표시
@@ -2501,7 +2524,8 @@ function computedCounts(ev){
       else { if(v.district==='관외') gwaeAttend++; else naeAttend++; }
     } else if(v.status==='absent'){ liveAbsent++; absentNames.push(entry); }
     else if(v.status==='waiting'){
-      if(v.type === 'consecutive' || v.type === 'late_consecutive'){ waitConsecutive++; waitConsecutiveNames.push(v.type === 'late_consecutive' ? Object.assign({}, entry, { lateArrival:true, lateMinutes: v.lateMinutes || null }) : entry); }
+      if(v.type === 'pong'){ waitPong++; waitPongNames.push(entry); }
+      else if(v.type === 'consecutive' || v.type === 'late_consecutive'){ waitConsecutive++; waitConsecutiveNames.push(v.type === 'late_consecutive' ? Object.assign({}, entry, { lateArrival:true, lateMinutes: v.lateMinutes || null }) : entry); }
       else if(v.type === 'gwae_review'){ waitGwaeReview++; waitGwaeReviewNames.push(entry); }
       else if(v.type === 'late_request'){ waitLateRequest++; waitLateRequestNames.push(entry); }
       else if(v.type === 'guest_pending'){ guestPendingNames.push(Object.assign({}, entry, { invitedBy: v.invitedBy || null, gender: v.gender || '' })); } // v195: 운영진 승인 전 게스트 — 참석·대기 인원 모두에서 제외
@@ -2515,13 +2539,14 @@ function computedCounts(ev){
   });
   const byTs = (a,b) => (a.ts||0) - (b.ts||0);
   femaleNames.sort(byTs); maleNames.sort(byTs); absentNames.sort(byTs); inviteNames.sort(byTs);
-  waitRegularNames.sort(byTs); waitConsecutiveNames.sort(byTs); waitGwaeReviewNames.sort(byTs); waitLateRequestNames.sort(byTs); waitGwaeWaitNames.sort(byTs); waitGenderWaitNames.sort(byTs); waitPrecloseNames.sort(byTs); waitLateNames.sort(byTs); waitLessonNames.sort(byTs);
+  waitRegularNames.sort(byTs); waitConsecutiveNames.sort(byTs); waitPongNames.sort(byTs); waitGwaeReviewNames.sort(byTs); waitLateRequestNames.sort(byTs); waitGwaeWaitNames.sort(byTs); waitGenderWaitNames.sort(byTs); waitPrecloseNames.sort(byTs); waitLateNames.sort(byTs); waitLessonNames.sort(byTs);
   const regularTotal = ev.attend + female + male;
   return {
     female, male, gwaeAttend, naeAttend,
+    waitPongNames, waitPong,
     femaleNames, maleNames, absentNames, waitRegularNames, waitConsecutiveNames, waitGwaeReviewNames, waitLateRequestNames, waitGwaeWaitNames, waitGenderWaitNames, waitPrecloseNames, waitLateNames, waitLessonNames, inviteNames,
     absent: ev.absent + liveAbsent,
-    waiting: ev.waiting + waitRegular + waitConsecutive + waitGwaeReview + waitLateRequest + waitGwaeWait + waitGenderWait + waitPreclose + waitLate,
+    waiting: ev.waiting + waitRegular + waitConsecutive + waitPong + waitGwaeReview + waitLateRequest + waitGwaeWait + waitGenderWait + waitPreclose + waitLate,
     waitRegular, waitConsecutive, waitGwaeReview, waitLateRequest, waitGwaeWait, waitLate,
     hiddenAttendees, adminSlotNames, regularTotal, guestPendingNames,
     isFull: regularTotal >= ev.max_players,
@@ -2534,6 +2559,21 @@ function computedCounts(ev){
 
 
 async function cancelRelatedConsecutiveWaiting(ev, name){
+  // v224: 퐁당 대기 — 이 날 참석을 취소해 전날·다음 날 퐁당 근거가 없어지면 일반 대기로 바꿈(신청 순서 유지)
+  try{
+    if(name === state.myName){
+      const d0 = new Date(ev.event_date + 'T00:00:00'); d0.setDate(d0.getDate() - 1);
+      const near = generateInstances(state.data.templates, d0, 3, state.data.skippedDates, state.data.capacityOverrides, state.data.court3Confirmed, state.data.inviteCourts, state.data.eventOverrides, state.data.tournamentMarks).filter(o => o.event_date !== ev.event_date);
+      for(const o of near){
+        const v = (state.data.votes[o.id] || {})[name];
+        if(v && v.status === 'waiting' && v.type === 'pong' && !isConsecutiveCase(o)){
+          state.data.votes[o.id][name] = Object.assign({}, v, { type: 'regular' });
+          await saveVoteRow(o.id, name, state.data.votes[o.id][name]);
+          pushNotification(`${name}님의 ${shortEventLabel(o)} 퐁당 대기가 일반 대기로 바뀌었습니다. (${shortEventLabel(ev)} 참석 취소로 연속 날짜가 아님)`, {eventId: o.id, actor: name});
+        }
+      }
+    }
+  }catch(e){ console.error('퐁당 대기 정리 실패', e); }
   const sameDay = getInstances().filter(o => o.event_date === ev.event_date && o.id !== ev.id);
   for(const other of sameDay){
     const isAdjacent = (other.end_time === ev.start_time) || (ev.end_time === other.start_time);
@@ -2625,7 +2665,8 @@ function waitingSortKey(v){
   // 우선순위: 일반대기·성별대기(0, 동급 — 둘 다 "정원이 없어서 대기"라는 같은 성격이라 선착순으로만 비교) > 늦참(1) > 연참(2) > 늦참+연참 동시(3, 최하위)
   let priority;
   if(v.type === 'regular' || v.type === 'gender_wait') priority = 0;
-  else if(v.type === 'late') priority = 1;
+  else if(v.type === 'late') priority = (Number(v.lateMinutes) || 0) >= 30 ? 2 : 1; // v224: 늦참 30분 이상은 연참·퐁당과 같은 순위
+  else if(v.type === 'pong') priority = 2; // v224: 퐁당 대기
   else if(v.type === 'late_consecutive') priority = 3;
   else priority = 2; // consecutive 등
   return priority * 1e15 + (v.ts || 0);
@@ -2838,7 +2879,7 @@ async function checkConsecutiveWaitingLatePromotion(){
           if(v.status !== 'waiting') return false;
           if(v.adminDemoted) return false; // v205: 운영진이 내린 회원은 승인 전 자동승급 제외(v204 규칙이 이 경로에 누락돼 있었음)
           const isLessonWaiting = v.type === 'late' && v.lessonTime; // 레슨자 대기(4인미만으로 밀린 케이스)
-          const isConsecutiveWaiting = v.type === 'late_consecutive' || (v.type === 'consecutive' && consecMode() === 'hour1');
+          const isConsecutiveWaiting = v.type === 'late_consecutive' || (v.type === 'consecutive' && consecMode() === 'hour1') || (v.type === 'pong' && (Number(rules().pongPromoteH) ? !pongHold(ev) : consecMode() === 'hour1'));
           const lateMin = Number(v.lateMinutes) || 0;
           const isLateArrivalWaiting = lateMin > 0 && (v.type === 'late' || v.type === 'late_consecutive');
           if(minutesUntil < 0){
@@ -3043,10 +3084,10 @@ async function promoteGenderFlexWaiting(ev, flexGender){
     const waiting = Object.entries(votes)
       .filter(([,v]) => {
         if(v.status !== 'waiting' || v.gender !== flexGender) return false;
-        if(!['gender_wait','regular','consecutive','late'].includes(v.type)) return false;
+        if(!['gender_wait','regular','consecutive','pong','late'].includes(v.type)) return false;
         if(state.data.genderClosed && state.data.genderClosed[ev.id+'|'+v.gender]) return false; // 관리자가 이 성별을 수동마감했으면, 이미 대기중인 사람도 자동승급 절대 금지(관리자가 이동▾으로 개별 추가하는 것만 예외)
         if(v.type === 'late_consecutive') return false; // 늦참+연참 동시는 계절 무관 항상 제외 — 시작1시간전 전용경로(checkConsecutiveWaitingLatePromotion)로만 승급
-        if(v.type === 'consecutive' && consecHold(ev)) return false; // 순수 연참은 성수기에만 제외 — 시작 1시간전에 별도 승급 기회를 줌
+        if(v.type === 'consecutive' && consecHold(ev)) return false; if(v.type === 'pong' && pongHold(ev)) return false; // 순수 연참은 성수기에만 제외 — 시작 1시간전에 별도 승급 기회를 줌
         return true;
       })
       .sort((a,b) => waitingSortKey(a[1]) - waitingSortKey(b[1]));
@@ -3054,7 +3095,7 @@ async function promoteGenderFlexWaiting(ev, flexGender){
     const promotable = waiting.find(([,v]) => canPromoteRespectingGwaeLimit(ev, counts, v) && canPromoteRespectingLessonMinimum(ev, counts, v));
     if(!promotable) break;
     const [name, v] = promotable;
-    const promotedFrom = v.type === 'consecutive' ? 'consecutive' : 'wait';
+    const promotedFrom = v.type === 'consecutive' ? 'consecutive' : (v.type === 'pong' ? 'pong' : 'wait');
     votes[name] = { status:'attend', gender: v.gender, district: v.district, hidden:false, promotedFrom, lateArrival: v.lateArrival || false, lateMinutes: v.lateMinutes || null, lessonTime: v.lessonTime || null, ts: v.ts };
     await saveVoteRow(ev.id, name, votes[name], '자동승급(성별균형 시스템)');
     pushNotification(`${name}님이 대기에서 자동 승급되어 ${shortEventLabel(ev)} 참석으로 전환되었습니다. (성별 유연 승급)`, {eventId: ev.id, actor: name, category:'promotion'});
@@ -3072,7 +3113,7 @@ async function tryAutoPromote(ev){
   const t = todayIso();
   const now = new Date();
   const isDawn = ev.start_time === '06:00' && ev.end_time === '08:00';
-  let consecOnly = false;
+  let consecOnly = false, pongOnlyWin = false, consecOnlyWin = false;
   if(isDawn){
     // 새벽테니스(06:00 시작)는 "당일 낮 12시"가 이미 끝난 뒤라 의미가 없어서, 전날 오후 11:50부터 체크
     const startDt = getEventDateTime(ev);
@@ -3081,8 +3122,11 @@ async function tryAutoPromote(ev){
   } else if(ev.event_date !== t || now.getHours() < 12){
     // v215: "전날 12시" 승급 모드면 전날 낮 12시~당일 낮 12시 사이엔 연속참석 대기만 먼저 승급 기회를 줌
     const startNoonBefore = new Date(ev.event_date + 'T12:00:00').getTime() - 86400000;
-    if(consecMode() !== 'dayBefore' || now.getTime() < startNoonBefore || now >= getEventDateTime(ev)) return false;
-    consecOnly = true;
+    const consecWin = consecMode() === 'dayBefore' && now.getTime() >= startNoonBefore && now < getEventDateTime(ev);
+    const pongH = Number(rules().pongPromoteH) || 0; // v224: 퐁당 대기 "N시간 전" 창
+    const pongWin = pongH > 0 && now < getEventDateTime(ev) && !pongHold(ev);
+    if(!consecWin && !pongWin) return false;
+    consecOnly = true; pongOnlyWin = pongWin; consecOnlyWin = consecWin;
   }
   if(state.data.preClosed && state.data.preClosed[ev.id]) return false;
 
@@ -3101,11 +3145,11 @@ async function tryAutoPromote(ev){
       .filter(([,v]) => {
         if(v.status !== 'waiting') return false;
         if(['gwae_review','late_request','gwae_wait','guest_pending'].includes(v.type)) return false;
-        if(consecOnly && v.type !== 'consecutive') return false;
+        if(consecOnly && !((consecOnlyWin && v.type === 'consecutive') || (pongOnlyWin && v.type === 'pong'))) return false;
         if(v.adminDemoted) return false; // v204: 운영진이 임의로 대기로 내린 회원은 자동승급 대상에서 제외 — 운영진 승인후에만 승급
         if(state.data.genderClosed && state.data.genderClosed[ev.id+'|'+v.gender]) return false; // 관리자가 이 성별을 수동마감했으면, 이미 대기중인 사람도 자동승급 절대 금지(관리자가 이동▾으로 개별 추가하는 것만 예외)
           if(v.type === 'late_consecutive') return false; // 늦참+연참 동시는 계절 무관 항상 제외 — 시작1시간전 전용경로(checkConsecutiveWaitingLatePromotion)로만 승급
-          if(v.type === 'consecutive' && consecHold(ev)) return false; // 순수 연참은 성수기에만 제외 — 시작 1시간전에 별도 승급 기회를 줌
+          if(v.type === 'consecutive' && consecHold(ev)) return false; if(v.type === 'pong' && pongHold(ev)) return false; // 순수 연참은 성수기에만 제외 — 시작 1시간전에 별도 승급 기회를 줌
         if(hasGenderCaps(ev)){
           // 성별당 상한은 코트수에 비례(quota의 절반) — 3번코트 확보시엔 상한 자체를 없애는 게 아니라 늘어난 정원만큼만 비례 확대
           const myGenderCount = v.gender === '여' ? counts.female : counts.male;
@@ -3143,7 +3187,7 @@ async function tryAutoPromote(ev){
         // v202: 위와 동일 이유로 실시간 재확인에서도 예외 제거 — 자동승급은 성별상한을 절대 넘지 않음
         if(myLiveCount >= genderCap || (state.data.genderClosed && state.data.genderClosed[ev.id+'|'+v.gender])) continue; // 이미 상한 도달 또는 관리자 수동마감 — 이 사람은 건너뛰고 다음 후보로
       }
-      const promotedFrom = v.type === 'consecutive' ? 'consecutive' : 'wait';
+      const promotedFrom = v.type === 'consecutive' ? 'consecutive' : (v.type === 'pong' ? 'pong' : 'wait');
       votes[name] = { status:'attend', gender: v.gender, district: v.district, hidden:false, promotedFrom, lateArrival: v.lateArrival || false, lateMinutes: v.lateMinutes || null, lessonTime: v.lessonTime || null, ts: Date.now() };
       await saveVoteRow(ev.id, name, votes[name], '자동승급(시스템)');
       pushNotification(`${name}님이 대기에서 자동 승급되어 ${shortEventLabel(ev)} 참석으로 전환되었습니다.`, {eventId: ev.id, actor: name, category:'promotion'});
@@ -3246,7 +3290,7 @@ async function buildDailySummary(){
   const stillWaiting = [];
   todays.forEach(e => {
     const c = computedCounts(e);
-    const names = [...c.waitRegularNames, ...c.waitConsecutiveNames, ...c.waitGwaeReviewNames, ...c.waitLateRequestNames, ...c.waitGwaeWaitNames, ...c.waitGenderWaitNames, ...c.waitPrecloseNames, ...c.waitLateNames].map(n => n.name);
+    const names = [...c.waitRegularNames, ...c.waitConsecutiveNames, ...(c.waitPongNames || []), ...c.waitGwaeReviewNames, ...c.waitLateRequestNames, ...c.waitGwaeWaitNames, ...c.waitGenderWaitNames, ...c.waitPrecloseNames, ...c.waitLateNames].map(n => n.name);
     if(names.length) stillWaiting.push(`${e.location} ${formatHour(e.start_time)}-${formatHour(e.end_time)}: ${names.join(', ')}`);
   });
   if(stillWaiting.length){
@@ -3914,6 +3958,7 @@ function renderInviteChips(entries){
 
 function renderMyWaitingNotice(myVote, counts){
   const typeMap = {
+    'pong': { label: '퐁당 대기', hint: `${pongPromoteHint()} 자리가 있으면 순서대로 자동 승급됩니다.` },
     'consecutive': { label: '연속참석 대기', hint: `${consecPromoteHint()} 자리가 있으면 순서대로 자동 승급됩니다.` },
     'late_consecutive': { label: '늦참+연속참석 대기', hint: '시작 1시간전, 자리가 있으면 승급됩니다(가장 낮은 우선순위).' },
     'late': { label: '늦참 대기', hint: '정오(낮 12시) 이후, 자리가 있으면 순서대로 자동 승급됩니다.' },
@@ -3931,7 +3976,7 @@ function renderMyWaitingNotice(myVote, counts){
   // renderEventList() 전체가 하나의 try-catch로 묶여 있어서, 이 카드 하나의 렌더링 실패가 그 이후
   // 모든 이벤트 카드 렌더링을 통째로 중단시켜 "참석 코트 목록 자체가 안 뜨는" 현상으로 이어졌음
   // (실제 회원 사례로 발견 — 대기가 type:late_consecutive인 상태에서 그 회원이 화면을 열면 전체 목록이 멈췄음)
-  const isCombinedType = isLessonWait || ['regular','gender_wait','late','consecutive','late_consecutive'].includes(myVote.type);
+  const isCombinedType = isLessonWait || ['regular','gender_wait','late','consecutive','pong','late_consecutive'].includes(myVote.type);
   let info, position;
   if(isCombinedType){
     // ⚠️ 요청: 일반·성별·늦참·레슨·연속대기가 각각 별도 배열에서만 순번을 계산하면, 실제 전체 승급순서와
@@ -3940,7 +3985,9 @@ function renderMyWaitingNotice(myVote, counts){
     const groups = [
       { arr: counts.waitRegularNames, priority: 0, label: '일반 대기' },
       { arr: counts.waitGenderWaitNames, priority: 0, label: '성별 대기' },
-      { arr: counts.waitLateNames, priority: 1, label: '늦참 대기' },
+      { arr: counts.waitLateNames.filter(e => (Number(e.lateMinutes) || 0) < 30), priority: 1, label: '늦참 대기' },
+      { arr: counts.waitLateNames.filter(e => (Number(e.lateMinutes) || 0) >= 30), priority: 2, label: '늦참 대기' },
+      { arr: counts.waitPongNames, priority: 2, label: '퐁당 대기' },
       { arr: counts.waitLessonNames, priority: 1, label: '레슨 대기' },
       { arr: counts.waitConsecutiveNames.filter(e => !e.lateArrival), priority: 2, label: '연속참석 대기' },
       { arr: counts.waitConsecutiveNames.filter(e => e.lateArrival), priority: 3, label: '늦참+연속참석 대기' }, // late_consecutive는 waitConsecutiveNames에 lateArrival:true로 함께 들어있음(computedCounts 참고) — 최하위 우선순위로 분리
@@ -3971,6 +4018,7 @@ function renderAttendSubBoxes(femaleNames, maleNames){
   const lateList = all.filter(e => e.lateArrival); // 5분이든 30분이든 늦참으로 등록된 사람 전부 포함(시간 크기와 무관)
   const lessonList = all.filter(e => e.lessonTime);
   const consecList = all.filter(e => e.promotedFrom === 'consecutive');
+  const pongList = all.filter(e => e.promotedFrom === 'pong'); // v224
 
   const boxes = [];
   if(lateList.length){
@@ -3991,6 +4039,12 @@ function renderAttendSubBoxes(femaleNames, maleNames){
       <div class="name-tags">${consecList.map(e => escapeHtml(e.name)).join(', ')}</div>
     </div>`);
   }
+  if(pongList.length){
+    boxes.push(`<div class="sub-box consec">
+      <div class="sub-head">🔁 퐁당</div>
+      <div class="name-tags">${pongList.map(e => escapeHtml(e.name)).join(', ')}</div>
+    </div>`);
+  }
   if(boxes.length === 0) return '';
   const colClass = boxes.length >= 3 ? 'three-col' : '';
   return `<div class="sub-boxes ${colClass}">${boxes.join('')}</div>`;
@@ -4004,7 +4058,7 @@ function renderAdminSlotBanner(ev, counts){
   const canSee = names.length > 0 || ((state.myIsStaff || hasAdminPower()) && counts.isFull);
   if(!canSee) return '';
   const chips = names.length
-    ? names.map(e => `<b>${escapeHtml(e.name)}</b><span style="font-size:11px;opacity:.7;">(${e.gender||''})</span>`).join(' · ')
+    ? names.map(e => `<b>${escapeHtml(e.name)}</b><span style="font-size:11px;opacity:.7;">(${e.gender||''})</span>${hasAdminPower() ? ` <select data-admin-move="${escapeHtml(e.name)}" style="font-size:11px;"><option value="">이동▾</option><option value="attend-${e.gender||'남'}">일반 참석으로</option><option value="absent">불참으로</option><option value="remove">삭제</option></select>` : ''}`).join(' · ')
     : '<span style="opacity:.6;">비어있음</span>';
   const emptyG = ['남','여'].filter(g => !names.some(e => e.gender === g));
   const hint = ((state.myIsStaff || hasAdminPower()) && emptyG.length) ? `<div style="font-size:11px;opacity:.75;margin-top:3px;">운영진은 참석 버튼을 누르면 이 자리(${emptyG.join('·')} 각 1자리)로 들어갈 수 있어요. 일반 참석도 가능해요.</div>` : '';
@@ -4020,7 +4074,7 @@ function renderNameChips(entries, suffix, showDistrict, eventId, startIdx){
     const timeStr = formatTimestamp(ts);
     const districtTag = (showDistrict && e.district) ? (e.district === '관외' ? `<span class="chip-district chip-district-gwae">관외</span>` : `<span class="chip-district">관내</span>`) : '';
     const hiddenTag = e.hidden ? `<span class="chip-hidden-tag">★히든</span>` : '';
-    const PROMOTED_LABELS = { consecutive:'🔁연참승급', wait:'⬆️대기승급', gwae_wait:'⬆️관외대기승급', gender_wait:'⬆️성별대기승급', late:'⬆️늦참승급', regular:'⬆️일반대기승급', late_consecutive:'🔁늦참+연참승급' };
+    const PROMOTED_LABELS = { pong:'🔁퐁당승급', consecutive:'🔁연참승급', wait:'⬆️대기승급', gwae_wait:'⬆️관외대기승급', gender_wait:'⬆️성별대기승급', late:'⬆️늦참승급', regular:'⬆️일반대기승급', late_consecutive:'🔁늦참+연참승급' };
     const promotedTag = e.promotedFrom && PROMOTED_LABELS[e.promotedFrom] ? `<span class="chip-promoted-tag">${PROMOTED_LABELS[e.promotedFrom]}</span>` : '';
     const lateTag = e.lateArrival ? ` <span class="chip-promoted-tag">${e.lateMinutes != null ? e.lateMinutes : 0}분 늦참</span>` : ''; // 5분처럼 작은 값도 누락없이 표시(0 등 falsy값 방지 위해 != null로 체크). "시간 사유" 순서로 통일(예: 15분 늦참)
     const lessonTag = e.lessonTime ? ` <span class="chip-promoted-tag">${escapeHtml(e.lessonTime)} 레슨시작</span>` : ''; // "시간 사유" 순서로 통일(예: 7:30 레슨시작)
@@ -4052,7 +4106,9 @@ function renderNameChips(entries, suffix, showDistrict, eventId, startIdx){
           <option value="waiting-gwae_wait">대기로 (관외대기)</option>
           ${genderWaitOption}
           <option value="waiting-consecutive">대기로 (연속참석)</option>
+          <option value="waiting-pong">대기로 (퐁당)</option>
           <option value="waiting-late">대기로 (늦참)</option>
+          ${isDawnEvent(evForChip) ? '' : `<option value="admin-slot">관리이사 자리로</option>`}
           <option value="edit-late">늦참 시간 수정</option>
           <option value="edit-lesson">레슨 시간 수정</option>
           <option value="to-invite">초청코트로</option>
@@ -4073,7 +4129,9 @@ function getCombinedWaitingEntries(counts){
   const groups = [
     { arr: counts.waitRegularNames, suffix: '', priority: 0 },
     { arr: counts.waitGenderWaitNames, suffix: ' (성별대기)', priority: 0 },
-    { arr: counts.waitLateNames, suffix: ' (늦참)', priority: 1 },
+    { arr: counts.waitLateNames.filter(e => (Number(e.lateMinutes) || 0) < 30), suffix: ' (늦참)', priority: 1 },
+    { arr: counts.waitLateNames.filter(e => (Number(e.lateMinutes) || 0) >= 30), suffix: ' (늦참)', priority: 2 }, // v224: 늦참 30분 이상은 연참과 같은 순위
+    { arr: counts.waitPongNames, suffix: ' (퐁당)', priority: 2 },
     { arr: counts.waitLessonNames, suffix: ' (레슨)', priority: 1 },
     { arr: counts.waitConsecutiveNames, suffix: ' (연속)', priority: 2 },
   ];
@@ -4084,7 +4142,7 @@ function getCombinedWaitingEntries(counts){
 }
 function getAdminDemotedEntries(counts){
   // v204: 운영진이 참석에서 임의로 대기로 내린 회원 목록 — 자동승급 대상에서 빠져있으니 별도 승인 섹션에 표시
-  const groups = [counts.waitRegularNames, counts.waitGenderWaitNames, counts.waitLateNames, counts.waitLessonNames, counts.waitConsecutiveNames];
+  const groups = [counts.waitRegularNames, counts.waitGenderWaitNames, counts.waitLateNames, counts.waitLessonNames, counts.waitConsecutiveNames, counts.waitPongNames];
   const out = [];
   groups.forEach(arr => (arr || []).forEach(e => { if(e.adminDemoted) out.push(e); }));
   return out;
@@ -4413,6 +4471,8 @@ function renderEventCard(ev){
       <button class="confirm-btn" id="confirmBtn-${ev.id}">✓ 확정</button>
       <button class="confirm-cancel" id="cancelBtn-${ev.id}">선택 취소</button>
     </div><div class="pending-note">선택하신 내용을 "확정" 버튼을 눌러야 최종 반영됩니다.</div>` : ''}
+    ${ev.booker ? `<div class="court3-note confirmed">📅 예약자: <b>${escapeHtml(ev.booker)}</b></div>` : ''}
+    ${(ev.union3 || ev.booker) && canBookUnion3() ? `<div class="admin-row" style="display:flex;margin-bottom:4px;"><button data-set-booker="${ev.id}" style="font-size:calc(11px * var(--font-scale, 1));padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;cursor:pointer;">✏️ 예약자 ${ev.booker ? '수정' : '지정'}</button></div>` : ''}
     ${ev.union3 && canBookUnion3() ? `<div class="admin-row" style="display:flex">
       <button class="court3-toggle-btn ${ev.union3.booked?'confirmed':''}" data-union3-book="${ev.id}" style="font-size:calc(11px * var(--font-scale, 1));padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:${ev.union3.booked?'var(--brand-soft)':'var(--panel)'};color:var(--ink);font-weight:700;cursor:pointer;">
         ${ev.union3.booked ? '✅ 3번 코트 예약됨 (취소하려면 클릭)' : '📅 3번 코트 온라인 예약 완료'}
@@ -4616,6 +4676,7 @@ function renderEventCard(ev){
   }
   const inviteCloseBtn = card.querySelector('[data-invite-close-toggle]');
   if(inviteCloseBtn) inviteCloseBtn.onclick = () => toggleInviteClose(ev.id);
+  const bkBtn = card.querySelector('[data-set-booker]'); if(bkBtn) bkBtn.onclick = () => setCourtBooker(ev.id);
   const u3Btn = card.querySelector('[data-union3-book]');
   if(u3Btn) u3Btn.onclick = (e) => { e.stopPropagation(); toggleUnion3Booked(u3Btn.dataset.union3Book); };
   const court3Btn = card.querySelector('[data-court3-toggle]');
@@ -4767,15 +4828,30 @@ async function adminMoveMember(eventId, name, action){
   const m = getActiveMembers().find(x => x.name === name);
   const district = (m && m.district) || (existing && existing.district) || '관내';
 
-  if(action === 'remove'){
+  if(action === 'admin-slot'){
+    // v224: 운영진이 수동으로 "관리이사(운영진) 추가 참석 자리"로 이동 — 성별당 1자리, 정원·성별 인원에 포함 안 됨
+    const g = (existing && existing.gender) || (m && m.gender) || '남';
+    if(m && !m.is_staff && !confirm(`${name}님은 운영진이 아니에요. 그래도 관리이사 자리로 옮길까요?`)) return;
+    const occupant = Object.entries(votes).find(([n, v]) => n !== name && v && v.status === 'attend' && v.type === 'admin_slot' && v.gender === g);
+    if(occupant){
+      if(!confirm(`${g}자 관리이사 자리에 이미 ${occupant[0]}님이 있어요.\n${occupant[0]}님을 일반 참석(정원 초과)으로 옮기고 ${name}님을 넣을까요?`)) return;
+      const ov = Object.assign({}, occupant[1], { hidden:false, type: undefined });
+      votes[occupant[0]] = ov;
+      await saveVoteRow(eventId, occupant[0], ov);
+    }
+    const preservedTs = (existing && existing.ts) ? existing.ts : Date.now();
+    votes[name] = { status:'attend', gender:g, district, hidden:true, type:'admin_slot', lateArrival: (existing && existing.lateArrival) || false, lateMinutes: (existing && existing.lateMinutes) || null, ts: preservedTs };
+    await saveVoteRow(eventId, name, votes[name]);
+    pushNotification(`${state.myName}(관리자)님이 ${name}님을 ${label} 관리이사(운영진) 추가 참석 자리로 옮겼습니다.`, {eventId, actor: name});
+  } else if(action === 'remove'){
     delete votes[name];
     await saveVoteRow(eventId, name, null);
     pushNotification(`${state.myName}(관리자)님이 ${name}님을 ${label}에서 제외했습니다.`, {eventId, actor: name});
   } else if(action.startsWith('attend-')){
     const g = action.split('-')[1];
-    const reasonChoice = await showChoiceDialog('참석 처리 사유를 선택해 주세요 (참석목록에 태그로 표시돼요)', ['직접등록(사유없음)', '일반대기승급', '관외대기승급', '성별대기승급', '연속참석승급', '늦참승급']);
+    const reasonChoice = await showChoiceDialog('참석 처리 사유를 선택해 주세요 (참석목록에 태그로 표시돼요)', ['직접등록(사유없음)', '일반대기승급', '관외대기승급', '성별대기승급', '연속참석승급', '퐁당승급', '늦참승급']);
     if(reasonChoice === null) return;
-    const REASON_MAP = { '일반대기승급':'regular', '관외대기승급':'gwae_wait', '성별대기승급':'gender_wait', '연속참석승급':'consecutive', '늦참승급':'late' };
+    const REASON_MAP = { '일반대기승급':'regular', '관외대기승급':'gwae_wait', '성별대기승급':'gender_wait', '연속참석승급':'consecutive', '퐁당승급':'pong', '늦참승급':'late' };
     const promotedFrom = REASON_MAP[reasonChoice] || null;
     // ⚠️ 원래 대기 중이던 사람을 참석으로 이동시킬 때, ts를 항상 Date.now()로 새로 부여하면 원래 등록순번(선착순
     // 우선권)이 사라짐 — 나중에 다시 대기로 돌아가야 하는 상황(예: 3번코트 되돌리기)이 생기면 순서가 뒤바뀔 위험이 있음.
@@ -4792,7 +4868,7 @@ async function adminMoveMember(eventId, name, action){
   } else if(action.startsWith('waiting-')){
     const waitType = action.split('-').slice(1).join('-'); // regular/gwae_wait/gender_wait/consecutive/late
     const g = (m && m.gender) || (existing && existing.gender) || '남';
-    const waitTypeLabel = { regular:'일반', gwae_wait:'관외대기', gender_wait:'성별대기', consecutive:'연속참석', late:'늦참' }[waitType] || waitType;
+    const waitTypeLabel = { regular:'일반', gwae_wait:'관외대기', gender_wait:'성별대기', consecutive:'연속참석', pong:'퐁당', late:'늦참' }[waitType] || waitType;
     // v204: 운영진이 "참석 중이던" 회원을 임의로 대기로 내린 경우, 자동승급 시간이 와도 바로 다시 올라가지 않도록
     // adminDemoted 표시 — 운영진이 직접 "승인"해야만 승급 가능(요청에 따라 신설). 원래부터 대기였던 사람의
     // 대기유형만 바꾸는 경우는 "강등"이 아니므로 표시하지 않음
@@ -5561,12 +5637,12 @@ async function setVote(eventId, status, gender){
           return;
         }
       }
-      votes[state.myName] = { status:'waiting', type:'consecutive', gender:g, district: state.myDistrict, ts: Date.now() };
-      pushNotification(`${state.myName}님이 ${label} 연속참석 대기로 등록되었습니다.`);
+      votes[state.myName] = { status:'waiting', type: lastConsecKind === 'day' ? 'pong' : 'consecutive', gender:g, district: state.myDistrict, ts: Date.now() };
+      pushNotification(`${state.myName}님이 ${label} ${lastConsecKind === 'day' ? '퐁당(연속 날짜)' : '연속참석'} 대기로 등록되었습니다.`);
       await saveVoteRow(eventId, state.myName, votes[state.myName]);
       await postAiAdminComment(eventId, `${state.myName}님의 참석 시도가 대기로 자동 전환되었습니다. (사유: ${lastConsecKind === 'day' ? '전날·다음 날 연속 참석' : '같은 날 연속 세션 참석'}, ${consecPromoteHint()} 자동승급 대상)`);
       renderEventList(); renderNotifBell();
-      alert(`${lastConsecKind === 'day' ? '전날이나 다음 날에 이미 참석이 있어서' : '같은 날 연속 세션 참석이라'} 먼저 대기로 등록됩니다. ${consecPromoteHint()} 자리가 남으면 순서대로 자동 참석 전환됩니다.`);
+      alert(`${lastConsecKind === 'day' ? '전날이나 다음 날에 이미 참석이 있어서' : '같은 날 연속 세션 참석이라'} 먼저 대기로 등록됩니다. ${lastConsecKind === 'day' ? pongPromoteHint() : consecPromoteHint()} 자리가 남으면 순서대로 자동 참석 전환됩니다.`);
       return;
     } else {
       const counts = computedCounts(ev);
@@ -5712,7 +5788,7 @@ async function setVote(eventId, status, gender){
       pushNotification(`${state.myName}님이 ${label} ${status==='absent'?'불참':'대기'} 등록을 취소했습니다.`, {eventId, actor: state.myName});
     } else {
       if(status === 'waiting'){
-        const type = isConsecutiveCase(ev) ? 'consecutive' : 'regular';
+        const type = isConsecutiveCase(ev) ? (lastConsecKind === 'day' ? 'pong' : 'consecutive') : 'regular';
         votes[state.myName] = { status, type, gender: state.myGender, district: state.myDistrict, ts: Date.now() };
         pushNotification(`${state.myName}님 ${label} 대기 등록`, {eventId, actor: state.myName});
       } else {
@@ -5789,7 +5865,7 @@ async function promoteWaitingForCapacity(ev){
         if(v.adminDemoted) return false; // v204: 운영진이 임의로 대기로 내린 회원은 자동승급 대상에서 제외 — 운영진 승인후에만 승급
         if(state.data.genderClosed && state.data.genderClosed[ev.id+'|'+v.gender]) return false; // 관리자가 이 성별을 수동마감했으면, 이미 대기중인 사람도 자동승급 절대 금지(관리자가 이동▾으로 개별 추가하는 것만 예외)
         if(v.type === 'late_consecutive') return false; // 늦참+연참 동시는 계절 무관 항상 제외 — 시작1시간전 전용경로(checkConsecutiveWaitingLatePromotion)로만 승급
-        if(v.type === 'consecutive' && consecHold(ev)) return false; // 순수 연참은 성수기에만 제외 — 시작 1시간전에 별도 승급 기회를 줌
+        if(v.type === 'consecutive' && consecHold(ev)) return false; if(v.type === 'pong' && pongHold(ev)) return false; // 순수 연참은 성수기에만 제외 — 시작 1시간전에 별도 승급 기회를 줌
         if(hasGenderCaps(ev)){
           // 성별당 상한은 코트수에 비례(quota의 절반) — 3번코트 확보시엔 상한 자체를 없애는 게 아니라 늘어난 정원만큼만 비례 확대
           const myGenderCount = v.gender === '여' ? counts.female : counts.male;
@@ -5821,7 +5897,7 @@ async function promoteWaitingForCapacity(ev){
       const liveCounts = computedCounts(ev); // 매 승급마다 최신 카운트로 재확인
       if(!canPromoteRespectingGwaeLimit(ev, liveCounts, v)) continue; // 관외비율 초과시 건너뛰고 다음 후보로
     if(!canPromoteRespectingLessonMinimum(ev, liveCounts, v)) continue; // 레슨자는 승급후 4명미만이면 건너뛰고 다음 후보로 — 이번 패스에서 막혀도 다른 사람 승급으로 인원이 늘면 다음 pass에서 재시도됨
-      const promotedFrom = v.type === 'consecutive' ? 'consecutive' : 'wait';
+      const promotedFrom = v.type === 'consecutive' ? 'consecutive' : (v.type === 'pong' ? 'pong' : 'wait');
       // 성별상한 재확인(2코트일때만) 여부와 무관하게, 전체 정원은 모든 이벤트에서 항상 서버 실시간으로 최종 재확인
       // — 로컬캐시(available 변수)만 믿으면, 여러 세션이 동시접속중일 때 각자 "아직 자리 있다"고 오판해 정원을 초과시킬 수 있었음
       // (1코트 이벤트에서 정원6명인데 8명까지 채워지던 버그로 발견 — court_count===2 조건에 안 걸려 이 재확인 자체가 없었음)
@@ -5885,7 +5961,7 @@ async function demoteExcessAfterCourt3Revert(ev){
     const existingVote = votes[target.name];
     if(!existingVote) break;
 
-    const restoredType = existingVote.promotedFrom === 'consecutive' ? 'consecutive' : 'regular';
+    const restoredType = existingVote.promotedFrom === 'consecutive' ? 'consecutive' : (existingVote.promotedFrom === 'pong' ? 'pong' : 'regular');
     votes[target.name] = { status:'waiting', type: restoredType, gender: genderToDemote, district: existingVote.district, ts: existingVote.ts };
     await saveVoteRow(ev.id, target.name, votes[target.name]);
     pushNotification(`${target.name}님이 3번코트가 다시 미확보 처리되면서 정원이 줄어, 대기로 되돌아갔습니다. 3번코트가 다시 확보되면 원래 순서대로 승급됩니다.`, {eventId: ev.id, actor: target.name, category:'promotion'});
@@ -5947,6 +6023,9 @@ async function toggleUnion3Booked(eventId){
   if(!state.data.court3Booked) state.data.court3Booked = {};
   state.data.court3Booked[eventId] = nowBooked ? true : null;
   markDirty('court3Booked', eventId);
+  if(!state.data.courtBooker) state.data.courtBooker = {};
+  if(nowBooked && !state.data.courtBooker[eventId]){ state.data.courtBooker[eventId] = state.myName; markDirty('courtBooker', eventId); } // v224: 기본 예약자 = 누른 사람(✏️로 수정)
+  if(!nowBooked && state.data.courtBooker[eventId]){ state.data.courtBooker[eventId] = null; markDirty('courtBooker', eventId); }
   if(state.data.capacityOverrides && state.data.capacityOverrides[eventId] != null && !(state.data.tournamentMarks && state.data.tournamentMarks[eventId])){
     state.data.capacityOverrides[eventId] = null; markDirty('capacityOverrides', eventId);
   }
@@ -6010,7 +6089,7 @@ async function forcePromoteWaitingNow(ev){
         if(v.adminDemoted) return false; // v204: 운영진이 임의로 대기로 내린 회원은 자동승급 대상에서 제외 — 운영진 승인후에만 승급
         if(state.data.genderClosed && state.data.genderClosed[ev.id+'|'+v.gender]) return false; // 관리자가 이 성별을 수동마감했으면, 이미 대기중인 사람도 자동승급 절대 금지(관리자가 이동▾으로 개별 추가하는 것만 예외)
           if(v.type === 'late_consecutive') return false; // 늦참+연참 동시는 계절 무관 항상 제외 — 시작1시간전 전용경로(checkConsecutiveWaitingLatePromotion)로만 승급 (관리자 수동실행도 이 규칙은 동일 적용해 다른 자동경로와 일관성 유지)
-        if(v.type === 'consecutive' && consecHold(ev)) return false; // 순수 연참은 성수기에만 제외
+        if(v.type === 'consecutive' && consecHold(ev)) return false; if(v.type === 'pong' && pongHold(ev)) return false; // 순수 연참은 성수기에만 제외
         if(hasGenderCaps(ev)){
           // 성별당 상한은 코트수에 비례(quota의 절반) — 3번코트 확보시엔 상한 자체를 없애는 게 아니라 늘어난 정원만큼만 비례 확대
           const myGenderCount = v.gender === '여' ? counts.female : counts.male;
@@ -6046,7 +6125,7 @@ async function forcePromoteWaitingNow(ev){
         // v202: 위와 동일 이유로 실시간 재확인에서도 예외 제거 — 자동승급은 성별상한을 절대 넘지 않음
         if(myLiveCount >= genderCap || (state.data.genderClosed && state.data.genderClosed[ev.id+'|'+v.gender])) continue;
       }
-      const promotedFrom = v.type === 'consecutive' ? 'consecutive' : 'wait';
+      const promotedFrom = v.type === 'consecutive' ? 'consecutive' : (v.type === 'pong' ? 'pong' : 'wait');
       votes[name] = { status:'attend', gender: v.gender, district: v.district, hidden:false, promotedFrom, lateArrival: v.lateArrival || false, lateMinutes: v.lateMinutes || null, lessonTime: v.lessonTime || null, ts: Date.now() };
       await saveVoteRow(ev.id, name, votes[name]);
       pushNotification(`${name}님이 대기에서 자동 승급되어 ${shortEventLabel(ev)} 참석으로 전환되었습니다. (관리자 즉시실행)`, {eventId: ev.id, actor: name, category:'promotion'});
@@ -6392,7 +6471,7 @@ function showSavedToast(msg){
   try{
     const el = document.createElement('div');
     el.textContent = msg;
-    el.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:var(--accent-dark,#1b5e20);color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw;text-align:center;';
+    el.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:#1b5e20;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw;text-align:center;';
     document.body.appendChild(el);
     setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 2600);
   }catch(e){}
@@ -6475,7 +6554,8 @@ function syncAdminUI(){
   t.textContent = on ? '🔓 관리자 모드 (켜짐)' : '🔒 관리자 모드';
   document.getElementById('addEventForm').style.display = on ? 'block' : 'none';
   document.getElementById('quickCourtFab').style.display = on ? 'block' : 'none'; // v205: 일정 빠른추가 버튼은 관리자모드에서만
-  document.getElementById('quickSocialFab').style.display = on ? 'block' : 'none'; // v208: 모임·행사 바로가기
+  document.getElementById('quickSocialFab').style.display = 'none'; // v224: ➕ 추가 하나로 합침(코트 일정·유니온 3번·모임)
+  document.getElementById('quickCourtFab').style.display = (on || canBookUnion3()) ? 'block' : 'none';
   document.getElementById('addSocialForm').style.display = on ? 'block' : 'none';
   document.getElementById('skinAdminBtn').style.display = on ? 'inline-block' : 'none'; // v209: 스킨은 운영진만
   document.getElementById('rulesAdminBtn').style.display = on ? 'inline-block' : 'none'; // v215
@@ -7149,10 +7229,77 @@ function renderQuickCourt(){
     : (qc.customLoc && !qc.loc ? '장소 이름을 입력해 주세요.' : '날짜·장소·코트·시간을 선택해 주세요.');
   document.getElementById('qcSubmit').disabled = !ready;
 }
-document.getElementById('quickCourtFab').onclick = () => openQuickCourt(null);
+document.getElementById('quickCourtFab').onclick = async () => {
+  // v224: 떠 있는 버튼 2개(➕ 일정 / 🍻 모임)를 하나로 합치고 "유니온 3번 추가"를 모임 위에 둠
+  const opts = hasAdminPower() ? ['➕ 코트 일정 추가', '🎾 유니온 3번 코트 추가', '🍻 모임·행사 추가', '취소'] : ['🎾 유니온 3번 코트 추가', '취소'];
+  const c = await showChoiceDialog('무엇을 추가할까요?', opts);
+  if(c === '➕ 코트 일정 추가') openQuickCourt(null);
+  else if(c === '🎾 유니온 3번 코트 추가') openUnion3Add();
+  else if(c === '🍻 모임·행사 추가') openQuickCourt(null, 'social');
+};
+function openUnion3Add(){
+  if(!canBookUnion3()) return;
+  document.getElementById('u3Date').value = localIso(new Date(Date.now() + 86400000));
+  const sel = document.getElementById('u3Booker');
+  sel.innerHTML = getActiveMembers().filter(m => !/^관리자/.test(m.name)).map(m => `<option value="${escapeHtml(m.name)}"${m.name === state.myName ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
+  document.getElementById('union3AddSheet').style.display = 'flex';
+}
+document.getElementById('u3Cancel').onclick = () => { document.getElementById('union3AddSheet').style.display = 'none'; };
+document.getElementById('u3Submit').onclick = async () => {
+  if(!canBookUnion3()) return;
+  const date = document.getElementById('u3Date').value, start = document.getElementById('u3Start').value, end = document.getElementById('u3End').value;
+  const n = String(document.getElementById('u3Court').value || '').replace(/[^0-9]/g, '');
+  const booker = document.getElementById('u3Booker').value || state.myName;
+  if(!date || !start || !end || !n){ alert('날짜·시간·코트 번호를 모두 입력해 주세요.'); return; }
+  if(date < todayIso()){ alert('지난 날짜에는 추가할 수 없어요.'); return; }
+  if(start === end){ alert('시작·종료 시간이 같아요.'); return; }
+  if(!state.data.courtBooker) state.data.courtBooker = {};
+  const match = getInstances().find(e => e.event_date === date && e.location === '유니온' && e.start_time === start && e.union3);
+  let eventId;
+  if(match && n === '3'){
+    // 같은 시간 유니온 일정이 있으면 거기에 3번 코트 추가(정원 확대 + 대기자 승급)
+    if(match.union3.booked && !confirm(`${qcFmtDate(date)} ${qcHm(start)} 유니온 일정은 이미 3번 코트 예약됨이에요. 예약자만 ${booker}님으로 바꿀까요?`)) return;
+    eventId = match.id;
+    state.data.courtBooker[eventId] = booker; markDirty('courtBooker', eventId);
+    if(!match.union3.booked){
+      if(!state.data.court3Booked) state.data.court3Booked = {};
+      state.data.court3Booked[eventId] = true; markDirty('court3Booked', eventId);
+      const after = getInstances().find(e => e.id === eventId);
+      pushNotification(`🎾 ${shortEventLabel(match)} 유니온 3번 코트 예약 완료 (예약자: ${booker}) — 정원 ${match.max_players}명 → ${after ? after.max_players : '?'}명`, {eventId, category:'announcement'});
+      if(after){ await postAiAdminComment(eventId, `🎾 유니온 3번 코트 예약 완료! (예약자: ${booker}) 정원이 ${match.max_players}명 → ${after.max_players}명으로 늘었어요.`); await promoteWaitingForCapacity(after); }
+    }
+  } else {
+    const id = 'tpl' + Date.now();
+    state.data.templates.push({ id, title: `유니온 ${qcSlotName(start)}`, daysOfWeek: [], specificDate: date, startTime: start, endTime: end, location: '유니온', courts: [n + '번'], quick: true });
+    markDirty('templates', id);
+    eventId = id + '_' + date;
+    if(n === '3' && isUnion3OnlineDate(date)){ if(!state.data.court3Booked) state.data.court3Booked = {}; state.data.court3Booked[eventId] = true; markDirty('court3Booked', eventId); }
+    state.data.courtBooker[eventId] = booker; markDirty('courtBooker', eventId);
+    pushNotification(`📅 일정 추가: ${qcFmtDate(date)} ${qcHm(start)}–${qcHm(end)} 유니온 ${n}번코트 (예약자: ${booker}) — 참석 체크해 주세요!`, {category:'announcement'});
+  }
+  document.getElementById('union3AddSheet').style.display = 'none';
+  await saveAndVerify(`유니온 ${n}번 코트 추가 (${date})`, v => (v.courtBooker || {})[eventId] === booker);
+  renderTemplateList(); renderAll(); renderNotifBell();
+};
+async function setCourtBooker(eventId){
+  // v224: 운영진이 예약자를 직접 지정·수정
+  if(!canBookUnion3()) return;
+  const ev = getInstances().find(e => e.id === eventId); if(!ev) return;
+  const names = getActiveMembers().filter(m => !/^관리자/.test(m.name)).map(m => m.name);
+  const cur = ev.booker || '';
+  const input = prompt(`${shortEventLabel(ev)} 코트 예약자 이름을 입력해 주세요.\n(지우려면 빈 칸으로 저장)`, cur || state.myName);
+  if(input === null) return;
+  const name = input.trim();
+  if(name && !names.includes(name) && !confirm(`"${name}"님은 회원 목록에 없어요. 그래도 저장할까요?`)) return;
+  if(!state.data.courtBooker) state.data.courtBooker = {};
+  state.data.courtBooker[eventId] = name || null; markDirty('courtBooker', eventId);
+  await saveAndVerify(name ? `예약자 ${name} 지정` : '예약자 지우기', v => name ? (v.courtBooker || {})[eventId] === name : !(v.courtBooker || {})[eventId]);
+  renderAll();
+}
 document.getElementById('quickSocialFab').onclick = () => openQuickCourt(null, 'social'); // v208
 document.getElementById('formQuickCourtBtn').onclick = () => openQuickCourt(null);
 document.getElementById('formQuickSocialBtn').onclick = () => openQuickCourt(null, 'social');
+document.getElementById('formUnion3Btn').onclick = () => openUnion3Add();
 document.getElementById('qcCancel').onclick = closeQuickCourt;
 document.getElementById('quickCourtSheet').addEventListener('click', e => { if(e.target.id === 'quickCourtSheet') closeQuickCourt(); });
 document.querySelector('#quickCourtSheet .qc-sheet').addEventListener('click', e => {
@@ -7831,7 +7978,7 @@ async function renderTodayPanel(){
     } else {
       scheduleHtml = todays.map(ev => {
         const c = computedCounts(ev);
-        const waitAll = [...c.waitRegularNames, ...c.waitConsecutiveNames, ...c.waitGwaeReviewNames, ...c.waitGwaeWaitNames, ...c.waitLateNames, ...c.waitLateRequestNames, ...c.waitGenderWaitNames, ...c.waitPrecloseNames];
+        const waitAll = [...c.waitRegularNames, ...c.waitConsecutiveNames, ...(c.waitPongNames || []), ...c.waitGwaeReviewNames, ...c.waitGwaeWaitNames, ...c.waitLateNames, ...c.waitLateRequestNames, ...c.waitGenderWaitNames, ...c.waitPrecloseNames];
         const gwaeWaitAlert = c.waitGwaeWaitNames.length > 0
           ? `<div class="t-namebox" style="background:var(--danger-soft);color:var(--danger);font-weight:700;">🚨 관외 대기 ${c.waitGwaeWaitNames.length}명 — 관내 회원이 더 오시면 바로 참석 가능해요! (${nameListText(c.waitGwaeWaitNames)})</div>`
           : '';
@@ -9191,12 +9338,14 @@ function renderRulesSheet(){
     </div>
     <div class="rule-box${r.pongOn ? '' : ' off'}">
       <div class="rule-top"><b>② 연속 날짜는 대기 (퐁당퐁당)</b>${sw('pongOn', r.pongOn)}</div>
-      <div class="hint">켜짐: 전날이나 다음 날에 참석이 있으면 연속참석 대기로 등록되고, 자리가 남으면 승급돼요.</div>
+      <div class="hint">켜짐: 전날이나 다음 날에 참석이 있으면 <b>퐁당 대기</b>(이름 옆 (퐁당))로 등록되고, 아래 시점부터 자리가 남으면 자동 참석돼요. 우선순위는 연참·늦참(30분 이상)과 같아요.</div>
+      <div class="hint" style="margin-top:6px;"><b>퐁당 대기 자동 참석</b> — 지금: <b>${pongPromoteHint()}</b></div>
+      <div class="qc-chips">${[0,1,2,3,6,12,24].map(v => `<span class="qc-chip${(Number(r.pongPromoteH)||0) === v ? ' on' : ''}" data-rule-num="pongPromoteH" data-v="${v}">${v ? v + '시간 전' : '③과 같게'}</span>`).join('')}<span class="qc-chip${[0,1,2,3,6,12,24].includes(Number(r.pongPromoteH)||0) ? '' : ' on'}" data-rule-num="pongPromoteH" data-v="custom">직접 입력${[0,1,2,3,6,12,24].includes(Number(r.pongPromoteH)||0) ? '' : ` (${r.pongPromoteH}시간 전)`}</span></div>
       <div class="qc-chips">${chip('pongSkipDawn', r.pongSkipDawn, '새벽 코트 제외')}${chip('pongSkipWeekend', r.pongSkipWeekend, '주말 제외')}${chip('pongStaffExempt', r.pongStaffExempt, '운영진 예외')}</div>
     </div>
     <div class="rule-box">
       <div class="rule-top"><b>③ 연속 대기 승급 시점</b></div>
-      <div class="hint">①·② 대기자에게 똑같이 적용돼요. 지금 적용: <b>${consecPromoteHint()}</b></div>
+      <div class="hint">① 연속 타임 대기에 적용돼요(② 퐁당은 위 「퐁당 대기 자동 참석」 설정). 지금 적용: <b>${consecPromoteHint()}</b></div>
       <div class="qc-chips">${modes.map(([k,l]) => `<span class="qc-chip${r.consecPromote === k ? ' on' : ''}" data-rule-mode="${k}">${l}</span>`).join('')}</div>
       <div class="hint" style="margin-top:8px;">계절 자동 = 비수기 달은 당일 12시, 나머지 달은 시작 1시간 전. 비수기 달:</div>
       <div class="qc-chips">${[1,2,3,4,5,6,7,8,9,10,11,12].map(m => `<span class="qc-chip${(r.offMonths || []).includes(m) ? ' on' : ''}" data-rule-month="${m}" style="padding:6px 10px;">${m}월</span>`).join('')}</div>
