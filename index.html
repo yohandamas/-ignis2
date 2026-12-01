@@ -623,6 +623,17 @@
   [data-theme="courtnight"] .qc-fab{color:#111}
   body:has(#panelBackdrop.show) .qc-fab{display:none !important;} /* v212: 하단 패널이 열려 있으면 떠 있는 버튼 숨김(패널 내용 가림 방지) */
   .qc-fab.social{bottom:calc(132px + env(safe-area-inset-bottom,0px));background:#8A5CC7;color:#fff !important;}
+  .admin-slot-banner{margin:10px 0;padding:10px 12px;border:2px solid #D4A017;border-radius:14px;background:linear-gradient(135deg,#FFF6DA,#FFE6A3);color:#4A3200;box-shadow:0 3px 10px rgba(212,160,23,.28);}
+  .admin-slot-banner .asb-title{display:flex;align-items:center;gap:6px;font-size:calc(14px * var(--font-scale, 1));font-weight:900;letter-spacing:-.2px;}
+  .admin-slot-banner .asb-title .asb-badge{margin-left:auto;font-size:calc(10px * var(--font-scale, 1));font-weight:800;background:#4A3200;color:#FFE6A3;border-radius:999px;padding:2px 8px;}
+  .admin-slot-banner .asb-seats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+  .admin-slot-banner .asb-seat{background:#fff;border:1.5px solid #E2B33C;border-radius:10px;padding:7px 8px;font-size:calc(13px * var(--font-scale, 1));min-width:0;}
+  .admin-slot-banner .asb-seat.empty{background:rgba(255,255,255,.45);border-style:dashed;color:#8A6A1F;}
+  .admin-slot-banner .asb-g{display:inline-block;font-size:calc(10px * var(--font-scale, 1));font-weight:900;border-radius:6px;padding:1px 6px;margin-right:4px;color:#fff;}
+  .admin-slot-banner .asb-g.m{background:#2F6FB5;} .admin-slot-banner .asb-g.f{background:#C24A7A;}
+  .admin-slot-banner .asb-name{font-weight:900;font-size:calc(14px * var(--font-scale, 1));}
+  .admin-slot-banner select{margin-top:4px;font-size:11px;max-width:100%;}
+  .admin-slot-banner .asb-hint{font-size:calc(11px * var(--font-scale, 1));margin-top:6px;color:#6B4E10;}
   .qc-quick-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;}
   .qc-quick-row button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 6px;font-size:13px;font-weight:800;cursor:pointer;}
   .qc-quick-row button.social{border-color:#8A5CC7;color:#8A5CC7;}
@@ -826,7 +837,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.224</span>
+      <span id="buildVersionTop" class="build-version-top">v.225</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -4057,12 +4068,18 @@ function renderAdminSlotBanner(ev, counts){
   const names = counts.adminSlotNames || [];
   const canSee = names.length > 0 || ((state.myIsStaff || hasAdminPower()) && counts.isFull);
   if(!canSee) return '';
-  const chips = names.length
-    ? names.map(e => `<b>${escapeHtml(e.name)}</b><span style="font-size:11px;opacity:.7;">(${e.gender||''})</span>${hasAdminPower() ? ` <select data-admin-move="${escapeHtml(e.name)}" style="font-size:11px;"><option value="">이동▾</option><option value="attend-${e.gender||'남'}">일반 참석으로</option><option value="absent">불참으로</option><option value="remove">삭제</option></select>` : ''}`).join(' · ')
-    : '<span style="opacity:.6;">비어있음</span>';
+  // v225: 더 잘 보이게 — 금색 카드 + 남/여 자리 2칸을 항상 보여줌(빈자리도 표시)
+  const isOp = state.myIsStaff || hasAdminPower();
+  const seat = g => {
+    const e = names.find(x => x.gender === g);
+    const tag = `<span class="asb-g ${g === '여' ? 'f' : 'm'}">${g}</span>`;
+    if(!e) return `<div class="asb-seat empty">${tag}<span>빈자리</span></div>`;
+    const move = hasAdminPower() ? `<br><select data-admin-move="${escapeHtml(e.name)}"><option value="">이동▾</option><option value="attend-${g}">일반 참석으로</option><option value="absent">불참으로</option><option value="remove">삭제</option></select>` : '';
+    return `<div class="asb-seat">${tag}<span class="asb-name">${escapeHtml(e.name)}</span>${move}</div>`;
+  };
   const emptyG = ['남','여'].filter(g => !names.some(e => e.gender === g));
-  const hint = ((state.myIsStaff || hasAdminPower()) && emptyG.length) ? `<div style="font-size:11px;opacity:.75;margin-top:3px;">운영진은 참석 버튼을 누르면 이 자리(${emptyG.join('·')} 각 1자리)로 들어갈 수 있어요. 일반 참석도 가능해요.</div>` : '';
-  return `<div class="admin-slot-banner" style="margin:8px 0;padding:8px 10px;border:1.5px dashed var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--accent-dark);font-size:13px;line-height:1.5;">* 관리이사(운영진) 추가 참석 : ${chips}${hint}</div>`;
+  const hint = (isOp && emptyG.length) ? `<div class="asb-hint">정원이 다 찼어요. 운영진은 참석을 누르면 빈자리(${emptyG.join('·')})로 들어갈 수 있어요. 일반 참석도 가능해요.</div>` : '';
+  return `<div class="admin-slot-banner"><div class="asb-title">👔 관리이사(운영진) 추가 참석<span class="asb-badge">정원 외 · ${names.length}/2</span></div><div class="asb-seats">${seat('남')}${seat('여')}</div>${hint}</div>`;
 }
 
 function renderNameChips(entries, suffix, showDistrict, eventId, startIdx){
