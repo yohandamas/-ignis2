@@ -837,7 +837,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.225</span>
+      <span id="buildVersionTop" class="build-version-top">v.226</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -1537,7 +1537,7 @@ function buildTemplates(){
 }
 
 function defaultData(){
-  return { templates: buildTemplates(), votes: {}, skippedDates: {}, capacityOverrides: {}, eventOverrides: {}, memberPins: {}, comments: {}, notifications: [], notifiedFlags: {}, fingerprintChecks: {}, extraMembers: [], removedMembers: {}, fingerprintExtraTargets: [], vip3Members: {}, vip3WelcomePending: {}, court3Confirmed: {}, tournamentMarks: {}, cancelStats: {}, sameDayCancelStats: {}, genderFlex: {}, preClosed: {}, inviteCourts: {}, inviteClosed: {}, genderClosed: {}, penalties: {}, feeStatus: {}, memberInfo: {}, court3Booked: {}, courtBooker: {}, warnings: {}, monthlyChampions: {}, titleChoice: {}, pendingApproval: {}, removedTemplateIds: [], approvedAt: {}, districtOverrides: {}, staffOverrides: {}, wholeCancelled: {}, voteHistory: {}, ballStock: { '종합운동장': 0, '유니온': 0, '창고': 0 }, ballStockLastRefill: {}, ballRefillHistory: {}, socialEvents: {}, siteSettings: {} };
+  return { templates: buildTemplates(), votes: {}, skippedDates: {}, capacityOverrides: {}, eventOverrides: {}, memberPins: {}, comments: {}, notifications: [], notifiedFlags: {}, fingerprintChecks: {}, extraMembers: [], removedMembers: {}, fingerprintExtraTargets: [], vip3Members: {}, vip3WelcomePending: {}, court3Confirmed: {}, tournamentMarks: {}, cancelStats: {}, sameDayCancelStats: {}, genderFlex: {}, preClosed: {}, inviteCourts: {}, inviteClosed: {}, genderClosed: {}, penalties: {}, feeStatus: {}, memberInfo: {}, court3Booked: {}, courtBooker: {}, dayCapacity: {}, warnings: {}, monthlyChampions: {}, titleChoice: {}, pendingApproval: {}, removedTemplateIds: [], approvedAt: {}, districtOverrides: {}, staffOverrides: {}, wholeCancelled: {}, voteHistory: {}, ballStock: { '종합운동장': 0, '유니온': 0, '창고': 0 }, ballStockLastRefill: {}, ballRefillHistory: {}, socialEvents: {}, siteSettings: {} };
 }
 
 // v220: 관외→관내로 바뀐 회원도 지문체크 대상에 자동 추가(예전엔 신규 가입 때만 추가돼 정현모 누락)
@@ -1814,7 +1814,7 @@ async function saveData(){
         //  아무 저장이나 하면 다른 사람이 방금 바꾼 값을 되돌려버리는 문제가 있었음)
         // null 값은 "명시적으로 삭제됨"을 의미하며, 병합 후 실제로 키를 제거한다.
         const MERGE_MAP_FIELDS = ['memberPins','fingerprintChecks','court3Confirmed','genderFlex','preClosed',
-          'inviteCourts','inviteClosed','genderClosed','capacityOverrides','tournamentMarks','eventOverrides','cancelStats','sameDayCancelStats','notifiedFlags','feeStatus','memberInfo','court3Booked','courtBooker','skippedDates','monthlyChampions','pendingApproval','approvedAt','districtOverrides','staffOverrides','wholeCancelled','voteHistory','ballStock','ballStockLastRefill','ballRefillHistory','removedMembers','vip3Members','vip3WelcomePending','socialEvents','siteSettings'];
+          'inviteCourts','inviteClosed','genderClosed','capacityOverrides','tournamentMarks','eventOverrides','cancelStats','sameDayCancelStats','notifiedFlags','feeStatus','memberInfo','court3Booked','courtBooker','dayCapacity','skippedDates','monthlyChampions','pendingApproval','approvedAt','districtOverrides','staffOverrides','wholeCancelled','voteHistory','ballStock','ballStockLastRefill','ballRefillHistory','removedMembers','vip3Members','vip3WelcomePending','socialEvents','siteSettings'];
         const MERGE_ARRAY_FIELDS = ['fingerprintExtraTargets'];
         MERGE_ARRAY_FIELDS.forEach(field => {
           // 배열 필드는 합집합으로 병합 (둘 중 하나라도 추가했으면 유지)
@@ -1896,7 +1896,9 @@ function computeCapacity(t, id, opts){
   const capacityOverrides = opts.capacityOverrides, court3Confirmed = opts.court3Confirmed, inviteCourts = opts.inviteCourts;
   const isDawnCourt = t.startTime === '06:00' && t.endTime === '08:00';
   const RL = rules();
-  const quota = isDawnCourt ? RL.dawnFull : t.courts.length * RL.perCourt; // 새벽코트는 레슨생(랠리)+게임조가 섞여있어 표준공식과 다르게 특수 지정
+  const dcIso = String(id).slice(-10); const dayCap = (!isDawnCourt && state.data && state.data.dayCapacity && Number(state.data.dayCapacity[dcIso])) || 0; // v226: 날씨에 따라 그날 코트당 인원
+  const perC = dayCap || RL.perCourt;
+  const quota = isDawnCourt ? RL.dawnFull : t.courts.length * perC; // 새벽코트는 레슨생(랠리)+게임조가 섞여있어 표준공식과 다르게 특수 지정
   const fullMax = t.courts.length * 8;
   const includesCourt3 = t.location === '유니온' && t.courts.length > 1 && t.courts.some(c => c.replace(/번/g,'').trim() === '3');
   const unconfirmedMax = isDawnCourt ? RL.dawnBase : (includesCourt3 ? (t.courts.length === 3 ? 12 : (t.courts.length - 1) * 8) : fullMax); // 새벽코트 미확보 기준 6→4명으로 조정
@@ -1907,7 +1909,7 @@ function computeCapacity(t, id, opts){
   const computedDefault = isDawnCourt ? (isConfirmed ? quota : RL.dawnBase) : (includesCourt3 ? (isConfirmed ? quota : unconfirmedMax) : quota);
   const inviteN = (inviteCourts && inviteCourts[id]) ? inviteCourts[id] : 0;
   const generalCourtCount = Math.max(0, t.courts.length - inviteN);
-  const generalQuota = inviteN > 0 ? generalCourtCount * RL.perCourt : (isDawnCourt ? computedDefault : quota);
+  const generalQuota = inviteN > 0 ? generalCourtCount * perC : (isDawnCourt ? computedDefault : quota);
   const generalMax = (capacityOverrides && capacityOverrides[id] != null) ? capacityOverrides[id] : (inviteN > 0 ? generalQuota : computedDefault);
   const displayQuota = (capacityOverrides && capacityOverrides[id] != null) ? capacityOverrides[id] : generalQuota; // 정원 직접지정(월례대회 등) 시 "정원 N명" 표시도 동일하게 맞춤
   // v192: 대회준비 코트 — 남녀 정원을 따로 지정하면 전체정원 = 남+여, 성별상한도 그 값으로 엄격 적용
@@ -1979,6 +1981,7 @@ function generateInstances(templates, startDate, days, skippedDates, capacityOve
         tournament: cap.tournament,
         union3: u3,
         booker: (state.data && state.data.courtBooker && state.data.courtBooker[id]) || null, // v224: 코트 예약자
+        dayCap: (!(effT.startTime === '06:00' && effT.endTime === '08:00') && state.data && state.data.dayCapacity && Number(state.data.dayCapacity[iso])) || null, // v226
         isSpecialEvent: !!t.specificDate && !t.quick, // v206: 새로 올리는 1회성 일정(quick)은 일반 일정과 똑같이 표시 — 특수이벤트는 카드의 "✨ 특수이벤트" 버튼으로 따로 지정
         attend:0, absent:0, waiting:0, manager:'서힘찬'
       });
@@ -4298,6 +4301,7 @@ function renderEventCard(ev){
       </div>
       ${hasAdminPower() ? `<div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
         <button class="ev-edit-btn" data-tournament-sheet="${ev.id}" style="border:1px solid #8a5cc7;background:var(--panel);color:#8a5cc7;border-radius:8px;padding:4px 8px;font-size:calc(10px * var(--font-scale, 1));cursor:pointer;white-space:nowrap;font-weight:800;">${ev.tournament ? '✨ 이벤트 수정' : '✨ 특수이벤트'}</button>
+        ${isDawnEvent(ev) ? '' : `<button class="ev-edit-btn" data-day-cap="${ev.id}" style="border:1px solid #2F6FB5;background:var(--panel);color:#2F6FB5;border-radius:8px;padding:4px 8px;font-size:calc(10px * var(--font-scale, 1));cursor:pointer;white-space:nowrap;font-weight:700;">🌡️ 날씨 정원</button>`}
         <button class="ev-edit-btn" data-edit-occurrence="${ev.id}" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:4px 8px;font-size:calc(10px * var(--font-scale, 1));cursor:pointer;white-space:nowrap;">✏️ 수정</button>
         <button class="ev-edit-btn" data-delete-occurrence="${ev.id}" style="border:1px solid var(--danger);background:var(--danger-soft);color:var(--danger);border-radius:8px;padding:4px 8px;font-size:calc(10px * var(--font-scale, 1));cursor:pointer;white-space:nowrap;">🗑️ 삭제</button>
       </div>` : ''}
@@ -4488,6 +4492,7 @@ function renderEventCard(ev){
       <button class="confirm-btn" id="confirmBtn-${ev.id}">✓ 확정</button>
       <button class="confirm-cancel" id="cancelBtn-${ev.id}">선택 취소</button>
     </div><div class="pending-note">선택하신 내용을 "확정" 버튼을 눌러야 최종 반영됩니다.</div>` : ''}
+    ${ev.dayCap ? `<div class="court3-note confirmed">🌡️ 날씨 반영 — 이 날은 <b>코트당 ${ev.dayCap}명</b> 운영 (정원 ${ev.max_players}명)</div>` : ''}
     ${ev.booker ? `<div class="court3-note confirmed">📅 예약자: <b>${escapeHtml(ev.booker)}</b></div>` : ''}
     ${(ev.union3 || ev.booker) && canBookUnion3() ? `<div class="admin-row" style="display:flex;margin-bottom:4px;"><button data-set-booker="${ev.id}" style="font-size:calc(11px * var(--font-scale, 1));padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;cursor:pointer;">✏️ 예약자 ${ev.booker ? '수정' : '지정'}</button></div>` : ''}
     ${ev.union3 && canBookUnion3() ? `<div class="admin-row" style="display:flex">
@@ -4729,6 +4734,7 @@ function renderEventCard(ev){
   const capup = card.querySelector('[data-act="capup"]');
   if(capdown) capdown.onclick = () => adjustMax(ev, -1);
   if(capup) capup.onclick = () => adjustMax(ev, 1);
+  const dcBtn = card.querySelector('[data-day-cap]'); if(dcBtn) dcBtn.onclick = () => setDayCapacity(ev.id);
   const editBtn = card.querySelector('[data-edit-occurrence]');
   if(editBtn) editBtn.onclick = () => editOccurrence(ev.id);
   const delBtn = card.querySelector('[data-delete-occurrence]');
@@ -7298,6 +7304,48 @@ document.getElementById('u3Submit').onclick = async () => {
   await saveAndVerify(`유니온 ${n}번 코트 추가 (${date})`, v => (v.courtBooker || {})[eventId] === booker);
   renderTemplateList(); renderAll(); renderNotifBell();
 };
+// v226: 날씨에 따라 그날 일정 전체의 코트당 인원을 바꿈(예: 추운 날 4명 / 따뜻한 날 6명). 새벽코트·대회 정원 직접지정 일정은 제외
+async function fetchHanamWeather(iso){
+  try{
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=37.54&longitude=127.21&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max&timezone=Asia%2FSeoul&start_date=${iso}&end_date=${iso}`, { signal: ctl.signal });
+    clearTimeout(tm);
+    const j = await r.json(); const d = j && j.daily;
+    if(!d || !d.temperature_2m_min) return '';
+    const rain = d.precipitation_probability_max && d.precipitation_probability_max[0] != null ? ` · 강수 ${d.precipitation_probability_max[0]}%` : '';
+    return `하남 예보: 최저 ${Math.round(d.temperature_2m_min[0])}° / 최고 ${Math.round(d.temperature_2m_max[0])}°${rain}`;
+  }catch(e){ return ''; }
+}
+async function setDayCapacity(eventId){
+  if(!hasAdminPower()) return;
+  const ev = getInstances().find(e => e.id === eventId); if(!ev) return;
+  const iso = ev.event_date, RL = rules();
+  const cur = Number((state.data.dayCapacity || {})[iso]) || 0;
+  const wx = await fetchHanamWeather(iso);
+  const opts = ['🌤 따뜻한 날 — 코트당 6명', '🥶 추운 날 — 코트당 4명', '✏️ 직접 입력', `↩️ 기본값으로 (운영 규칙 코트당 ${RL.perCourt}명)`, '취소'];
+  const c = await showChoiceDialog(`${qcFmtDate(iso)} 하루 전체 일정의 코트당 인원\n지금: 코트당 ${cur || RL.perCourt}명${cur ? ' (날씨 반영 중)' : ' (기본값)'}${wx ? '\n' + wx : ''}`, opts);
+  if(!c || c === '취소') return;
+  let n = null;
+  if(c.startsWith('🌤')) n = 6; else if(c.startsWith('🥶')) n = 4;
+  else if(c.startsWith('✏️')){ const x = prompt('코트당 인원을 입력해 주세요. (2~8)', String(cur || RL.perCourt)); if(x === null) return; n = parseInt(x, 10); if(isNaN(n) || n < 2 || n > 8){ alert('2~8 사이로 입력해 주세요.'); return; } }
+  if(n === RL.perCourt) n = null; // 기본값과 같으면 지정 해제
+  const dayEvents = getInstances().filter(e => e.event_date === iso && !isDawnEvent(e));
+  const before = Object.fromEntries(dayEvents.map(e => [e.id, e.max_players]));
+  if(!state.data.dayCapacity) state.data.dayCapacity = {};
+  state.data.dayCapacity[iso] = n; markDirty('dayCapacity', iso);
+  const changedLines = [];
+  for(const e0 of dayEvents){
+    const after = getInstances().find(e => e.id === e0.id); if(!after) continue;
+    if(after.max_players === before[e0.id]) continue;
+    changedLines.push(`${shortEventLabel(after)} ${before[e0.id]}→${after.max_players}명`);
+    await postAiAdminComment(after.id, `🌡️ 날씨 반영: 정원이 ${before[e0.id]}명 → ${after.max_players}명으로 바뀌었어요.${after.max_players > before[e0.id] ? ' 대기 중이신 분은 순서대로 참석으로 바뀝니다.' : ' 이미 참석하신 분은 그대로이고, 새로 누르는 참석부터 줄어든 정원이 적용돼요.'}`);
+    if(after.max_players > before[e0.id]) await promoteWaitingForCapacity(after);
+  }
+  pushNotification(`🌡️ ${qcFmtDate(iso)} 날씨 반영 — 코트당 ${n || RL.perCourt}명 운영${changedLines.length ? ' (' + changedLines.join(', ') + ')' : ''}`, { category:'announcement' });
+  await saveAndVerify(`${qcFmtDate(iso)} 코트당 ${n || RL.perCourt}명`, v => n ? Number((v.dayCapacity || {})[iso]) === n : !((v.dayCapacity || {})[iso]));
+  renderAll(); renderNotifBell();
+}
+
 async function setCourtBooker(eventId){
   // v224: 운영진이 예약자를 직접 지정·수정
   if(!canBookUnion3()) return;
