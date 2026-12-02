@@ -634,6 +634,9 @@
   .admin-slot-banner .asb-name{font-weight:900;font-size:calc(14px * var(--font-scale, 1));}
   .admin-slot-banner select{margin-top:4px;font-size:11px;max-width:100%;}
   .admin-slot-banner .asb-hint{font-size:calc(11px * var(--font-scale, 1));margin-top:6px;color:#6B4E10;}
+  .u3-add-btn{display:block;width:100%;margin:8px 0 2px;padding:9px 10px;border-radius:10px;border:1.5px dashed var(--brand);background:var(--brand-soft);color:var(--ink);font-size:calc(13px * var(--font-scale, 1));font-weight:800;cursor:pointer;text-align:left;}
+  .u3-add-btn span{font-weight:500;font-size:calc(11px * var(--font-scale, 1));opacity:.75;}
+  .u3-add-btn.booked{border-style:solid;background:#E6F4EA;color:#1B5E20;border-color:#2E7D32;}
   .qc-quick-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;}
   .qc-quick-row button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 6px;font-size:13px;font-weight:800;cursor:pointer;}
   .qc-quick-row button.social{border-color:#8A5CC7;color:#8A5CC7;}
@@ -837,7 +840,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.226</span>
+      <span id="buildVersionTop" class="build-version-top">v.227</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -1900,7 +1903,7 @@ function computeCapacity(t, id, opts){
   const perC = dayCap || RL.perCourt;
   const quota = isDawnCourt ? RL.dawnFull : t.courts.length * perC; // 새벽코트는 레슨생(랠리)+게임조가 섞여있어 표준공식과 다르게 특수 지정
   const fullMax = t.courts.length * 8;
-  const includesCourt3 = t.location === '유니온' && t.courts.length > 1 && t.courts.some(c => c.replace(/번/g,'').trim() === '3');
+  const includesCourt3 = !opts.union3Mode && t.location === '유니온' && t.courts.length > 1 && t.courts.some(c => c.replace(/번/g,'').trim() === '3'); // v227: 예약제 기간엔 3번도 일반 코트(예약 성공 시에만 붙음)
   const unconfirmedMax = isDawnCourt ? RL.dawnBase : (includesCourt3 ? (t.courts.length === 3 ? 12 : (t.courts.length - 1) * 8) : fullMax); // 새벽코트 미확보 기준 6→4명으로 조정
   const isConfirmed = !!(court3Confirmed && court3Confirmed[id]);
   // ⚠️ 새벽코트는 "3번코트 확보" 버튼 자체를 없애고, 확보여부와 무관하게 항상 8명(quota)으로 단순화
@@ -1958,14 +1961,14 @@ function generateInstances(templates, startDate, days, skippedDates, capacityOve
       let c3map = court3Confirmed, u3 = null;
       if(effT.location === '유니온' && isUnion3OnlineDate(iso)){
         const booked = !!(state.data && state.data.court3Booked && state.data.court3Booked[id]);
-        const base = (ov && ov.courts) ? effT.courts.slice() : effT.courts.filter(c => c.replace(/번/g,'').trim() !== '3');
+        const base = effT.courts.filter(c => c.replace(/번/g,'').trim() !== '3'); // v227: 개별 수정(override)에 3번이 남아 있어도 예약 전엔 뺌
         const has3 = base.some(c => c.replace(/번/g,'').trim() === '3');
         const courts = booked && !has3 ? base.concat(['3번']) : base;
         if(courts.length){ effT = Object.assign({}, effT, { courts }); }
         if(booked){ c3map = Object.assign({}, court3Confirmed || {}, { [id]: true }); }
         u3 = { booked };
       }
-      const cap = computeCapacity(effT, id, { capacityOverrides, court3Confirmed: c3map, inviteCourts, tournamentMarks });
+      const cap = computeCapacity(effT, id, { capacityOverrides, court3Confirmed: c3map, inviteCourts, tournamentMarks, union3Mode: !!u3 });
       out.push({
         id, templateId: t.id,
         event_date: iso, weekday: WEEKDAY_KR[dow] + '요일', dow,
@@ -4281,6 +4284,7 @@ function renderEventCard(ev){
         </div>
         <div class="ev-time">${escapeHtml(ev.title)}</div>
         <div class="ev-meta">${ev.court_count}개 코트 · 정원 ${ev.quota}명(최대 ${ev.max_players}명)</div>
+        ${ev.union3 && (ev.union3.booked || Date.now() < eventEndMs(ev)) ? `<button class="u3-add-btn${ev.union3.booked ? ' booked' : ''}" data-union3-book="${ev.id}">${ev.union3.booked ? `✅ 3번 코트 추가됨 · 예약자 <b>${escapeHtml(ev.booker || '-')}</b>` : '🎾 유니온 3번 코트 추가 <span>(예약 성공했으면 눌러 주세요)</span>'}</button>` : ''}
         ${(ev.includesCourt3 && isDawnEvent(ev)) ? (ev.court3Confirmed
           ? `<div class="court3-note confirmed">✅ 3번코트 확보 완료 — 새벽코트 정원 ${ev.max_players}명으로 진행</div>`
           : `<div class="dawn-note">🌅 새벽코트는 <b>기본 4명</b>으로 운영돼요.<br>4명이 모이면 <b>3번코트 확보 시 4명 추가 참석</b> 가능해요.<br><span>3번코트 확보: 매일 05:40~05:50 현장 리스트업</span></div>`
@@ -4493,13 +4497,8 @@ function renderEventCard(ev){
       <button class="confirm-cancel" id="cancelBtn-${ev.id}">선택 취소</button>
     </div><div class="pending-note">선택하신 내용을 "확정" 버튼을 눌러야 최종 반영됩니다.</div>` : ''}
     ${ev.dayCap ? `<div class="court3-note confirmed">🌡️ 날씨 반영 — 이 날은 <b>코트당 ${ev.dayCap}명</b> 운영 (정원 ${ev.max_players}명)</div>` : ''}
-    ${ev.booker ? `<div class="court3-note confirmed">📅 예약자: <b>${escapeHtml(ev.booker)}</b></div>` : ''}
+    ${ev.booker && !ev.union3 ? `<div class="court3-note confirmed">📅 예약자: <b>${escapeHtml(ev.booker)}</b></div>` : ''}
     ${(ev.union3 || ev.booker) && canBookUnion3() ? `<div class="admin-row" style="display:flex;margin-bottom:4px;"><button data-set-booker="${ev.id}" style="font-size:calc(11px * var(--font-scale, 1));padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;cursor:pointer;">✏️ 예약자 ${ev.booker ? '수정' : '지정'}</button></div>` : ''}
-    ${ev.union3 && canBookUnion3() ? `<div class="admin-row" style="display:flex">
-      <button class="court3-toggle-btn ${ev.union3.booked?'confirmed':''}" data-union3-book="${ev.id}" style="font-size:calc(11px * var(--font-scale, 1));padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:${ev.union3.booked?'var(--brand-soft)':'var(--panel)'};color:var(--ink);font-weight:700;cursor:pointer;">
-        ${ev.union3.booked ? '✅ 3번 코트 예약됨 (취소하려면 클릭)' : '📅 3번 코트 온라인 예약 완료'}
-      </button>
-    </div>` : ''}
     ${ev.includesCourt3 && !ev.union3 ? `<div class="admin-row" style="display:${canConfirmCourt3(ev)?'flex':'none'}">
       <button class="court3-toggle-btn ${ev.court3Confirmed?'confirmed':''}" data-court3-toggle="${ev.id}" style="font-size:calc(11px * var(--font-scale, 1));padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:${ev.court3Confirmed?'var(--brand-soft)':'var(--panel)'};cursor:pointer;white-space:nowrap;width:100%;">
         ${ev.court3Confirmed ? '✅ 3번코트 확보됨 (해제하려면 클릭)' : '📍 3번코트 확보 확인'}
@@ -6039,15 +6038,18 @@ async function clearTournamentMark(eventId){
 }
 
 async function toggleUnion3Booked(eventId){
-  if(!canBookUnion3()) return;
+  if(!state.myName){ alert('먼저 위에서 이름(회원)을 선택해 주세요.'); return; }
   const before = getInstances().find(e => e.id === eventId); if(!before) return;
   const nowBooked = !(state.data.court3Booked && state.data.court3Booked[eventId]);
+  const curBooker = (state.data.courtBooker || {})[eventId] || '';
+  if(!nowBooked && !canBookUnion3() && curBooker && curBooker !== state.myName){ alert(`예약자(${curBooker})님이나 운영진만 취소할 수 있어요.`); return; }
+  if(nowBooked && !confirm(`${shortEventLabel(before)}\n유니온 3번 코트 인터넷 예약에 성공하셨나요?\n\n확인을 누르면 이 일정에 3번 코트가 추가되고, 예약자: ${state.myName} 으로 표시돼요.`)) return;
   if(!nowBooked && !confirm('3번 코트 예약을 취소로 바꿀까요?\n정원이 줄어들어 늦게 참석한 순서대로 대기로 내려갈 수 있어요.')) return;
   if(!state.data.court3Booked) state.data.court3Booked = {};
   state.data.court3Booked[eventId] = nowBooked ? true : null;
   markDirty('court3Booked', eventId);
   if(!state.data.courtBooker) state.data.courtBooker = {};
-  if(nowBooked && !state.data.courtBooker[eventId]){ state.data.courtBooker[eventId] = state.myName; markDirty('courtBooker', eventId); } // v224: 기본 예약자 = 누른 사람(✏️로 수정)
+  if(nowBooked){ state.data.courtBooker[eventId] = state.myName; markDirty('courtBooker', eventId); } // v227: 예약자 = 누른 사람(운영진은 ✏️로 수정)
   if(!nowBooked && state.data.courtBooker[eventId]){ state.data.courtBooker[eventId] = null; markDirty('courtBooker', eventId); }
   if(state.data.capacityOverrides && state.data.capacityOverrides[eventId] != null && !(state.data.tournamentMarks && state.data.tournamentMarks[eventId])){
     state.data.capacityOverrides[eventId] = null; markDirty('capacityOverrides', eventId);
@@ -6061,8 +6063,7 @@ async function toggleUnion3Booked(eventId){
   } else if(ev){
     await demoteExcessAfterCourt3Revert(ev);
   }
-  const ok = await saveData();
-  if(!ok) alert('저장에 실패했습니다. 다시 시도해 주세요.');
+  await saveAndVerify(nowBooked ? `3번 코트 추가 (예약자 ${state.myName})` : '3번 코트 예약 취소', v => nowBooked ? !!(v.court3Booked || {})[eventId] : !(v.court3Booked || {})[eventId]);
   renderAll(); renderNotifBell();
 }
 
@@ -6578,7 +6579,7 @@ function syncAdminUI(){
   document.getElementById('addEventForm').style.display = on ? 'block' : 'none';
   document.getElementById('quickCourtFab').style.display = on ? 'block' : 'none'; // v205: 일정 빠른추가 버튼은 관리자모드에서만
   document.getElementById('quickSocialFab').style.display = 'none'; // v224: ➕ 추가 하나로 합침(코트 일정·유니온 3번·모임)
-  document.getElementById('quickCourtFab').style.display = (on || canBookUnion3()) ? 'block' : 'none';
+  document.getElementById('quickCourtFab').style.display = (on || !!state.myName) ? 'block' : 'none'; // v227: 일반 회원도 유니온 3번 추가 가능
   document.getElementById('addSocialForm').style.display = on ? 'block' : 'none';
   document.getElementById('skinAdminBtn').style.display = on ? 'inline-block' : 'none'; // v209: 스킨은 운영진만
   document.getElementById('rulesAdminBtn').style.display = on ? 'inline-block' : 'none'; // v215
@@ -7261,15 +7262,16 @@ document.getElementById('quickCourtFab').onclick = async () => {
   else if(c === '🍻 모임·행사 추가') openQuickCourt(null, 'social');
 };
 function openUnion3Add(){
-  if(!canBookUnion3()) return;
+  if(!state.myName){ alert('먼저 위에서 이름(회원)을 선택해 주세요.'); return; }
   document.getElementById('u3Date').value = localIso(new Date(Date.now() + 86400000));
   const sel = document.getElementById('u3Booker');
-  sel.innerHTML = getActiveMembers().filter(m => !/^관리자/.test(m.name)).map(m => `<option value="${escapeHtml(m.name)}"${m.name === state.myName ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
+  const pool = canBookUnion3() ? getActiveMembers().filter(m => !/^관리자/.test(m.name)) : getActiveMembers().filter(m => m.name === state.myName); // 일반 회원은 본인만 예약자로
+  sel.innerHTML = pool.map(m => `<option value="${escapeHtml(m.name)}"${m.name === state.myName ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
   document.getElementById('union3AddSheet').style.display = 'flex';
 }
 document.getElementById('u3Cancel').onclick = () => { document.getElementById('union3AddSheet').style.display = 'none'; };
 document.getElementById('u3Submit').onclick = async () => {
-  if(!canBookUnion3()) return;
+  if(!state.myName) return;
   const date = document.getElementById('u3Date').value, start = document.getElementById('u3Start').value, end = document.getElementById('u3End').value;
   const n = String(document.getElementById('u3Court').value || '').replace(/[^0-9]/g, '');
   const booker = document.getElementById('u3Booker').value || state.myName;
@@ -7277,10 +7279,11 @@ document.getElementById('u3Submit').onclick = async () => {
   if(date < todayIso()){ alert('지난 날짜에는 추가할 수 없어요.'); return; }
   if(start === end){ alert('시작·종료 시간이 같아요.'); return; }
   if(!state.data.courtBooker) state.data.courtBooker = {};
-  const match = getInstances().find(e => e.event_date === date && e.location === '유니온' && e.start_time === start && e.union3);
+  const match = getInstances().find(e => e.event_date === date && e.location === '유니온' && e.union3 && (e.start_time === start || (e.start_time <= start && end <= e.end_time))); // v227: 같은 시간대(시작이 같거나 그 일정 시간 안)면 붙이고, 아니면 새 일정
   let eventId;
   if(match && n === '3'){
     // 같은 시간 유니온 일정이 있으면 거기에 3번 코트 추가(정원 확대 + 대기자 승급)
+    if(match.union3.booked && !canBookUnion3()){ alert(`그 시간 유니온 일정은 이미 3번 코트가 추가돼 있어요. (예약자: ${match.booker || '-'})`); return; }
     if(match.union3.booked && !confirm(`${qcFmtDate(date)} ${qcHm(start)} 유니온 일정은 이미 3번 코트 예약됨이에요. 예약자만 ${booker}님으로 바꿀까요?`)) return;
     eventId = match.id;
     state.data.courtBooker[eventId] = booker; markDirty('courtBooker', eventId);
