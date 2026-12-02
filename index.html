@@ -281,16 +281,17 @@
   .counts{display:flex;gap:6px;margin:8px 0 6px;flex-wrap:wrap;}
   .district-line{font-size:calc(10px * var(--font-scale, 1));color:var(--ink-soft);margin-bottom:6px;}
 
-  .attend-boxes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 6px;}
-  .attend-box{border-radius:10px;padding:8px 10px;min-height:36px;}
-  .sub-boxes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;}
-  .sub-boxes.three-col{grid-template-columns:1fr 1fr 1fr;}
+  .attend-boxes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:8px 0 6px;} /* v228: 긴 태그가 칸을 밀어 화면이 잘리던 문제 — 칸 너비 고정 */
+  .attend-box{border-radius:10px;padding:8px 10px;min-height:36px;min-width:0;overflow-wrap:anywhere;}
+  .sub-boxes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px;}
+  .sub-boxes.three-col{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);}
+  .sub-box{min-width:0;}
   .sub-box{border-radius:8px;padding:6px 8px;background:var(--accent-soft);border:1px dashed var(--accent);}
   .sub-box.lesson{background:color-mix(in srgb, var(--vivid-blue) 10%, var(--panel));border-color:var(--vivid-blue);}
-  .sub-box.consec{background:#F3E9F7;border-color:#7B3FA0;}
+  .sub-box.consec{background:color-mix(in srgb, #7B3FA0 12%, var(--panel));border-color:#7B3FA0;} /* v228: 다크 테마에서 이름이 안 보이던 문제 — 테마 배경에 맞춰 섞음 */
   .sub-head{font-size:calc(10px * var(--font-scale, 1));font-weight:800;color:var(--accent-dark);margin-bottom:3px;}
   .sub-box.lesson .sub-head{color:var(--vivid-blue);}
-  .sub-box.consec .sub-head{color:#7B3FA0;}
+  .sub-box.consec .sub-head{color:color-mix(in srgb, #9B5FC8 75%, var(--ink));}
   .sub-box .name-tags{font-size:calc(11px * var(--font-scale, 1));}
   .attend-box.female{background:var(--rose-soft);}
   .attend-box.male{background:var(--brand-soft);}
@@ -314,7 +315,7 @@
   .chip-invite-tag.guest{background:var(--accent-soft);color:var(--accent-dark);}
   .chip-invite-by{font-size:calc(9px * var(--font-scale, 1));color:var(--ink-soft);margin-left:3px;white-space:nowrap;}
   .chip-ts{font-size:calc(10px * var(--font-scale, 1));font-weight:600;opacity:.75;margin-left:2px;white-space:nowrap;}
-  .chip-district{font-size:calc(9px * var(--font-scale, 1));font-weight:700;background:var(--bg);color:var(--ink-soft);
+  .chip-district{white-space:nowrap;font-size:calc(9px * var(--font-scale, 1));font-weight:700;background:var(--bg);color:var(--ink-soft);
     border-radius:5px;padding:1px 4px;margin-left:3px;}
   .chip-district-gwae{background:var(--accent-soft);color:var(--accent-dark);}
   .name-chip select{border:none;background:transparent;font-size:calc(10px * var(--font-scale, 1));color:var(--ink-soft);width:45px;padding:0;margin:0;}
@@ -840,7 +841,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.227</span>
+      <span id="buildVersionTop" class="build-version-top">v.228</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -4113,7 +4114,7 @@ function renderNameChips(entries, suffix, showDistrict, eventId, startIdx){
     // flex가 "레슨"과 "19:30)" 사이처럼 의미상 붙어있어야 할 것도 제멋대로 갈라서 줄바꿈하는 문제가 있었음(실제 재현 확인).
     // 이름 부분을 별도 nowrap span으로 감싸 칩 내부 요소들이 각자 하나의 단위로만 줄바꿈되도록 수정
     // (매우 긴 게스트 이름 대비 overflow-wrap:anywhere로, 정말 안 들어갈 땐 강제로라도 화면 밖으로 안 나가게 안전장치)
-    const nameLabel = `<span style="white-space:nowrap;overflow-wrap:anywhere;">${startIdx+idx+1}. ${escapeHtml(name)}${hiddenTag}${promotedTag}${districtTag}${suffix}</span>`;
+    const nameLabel = `<span style="overflow-wrap:anywhere;min-width:0;"><span style="white-space:nowrap;">${startIdx+idx+1}. ${escapeHtml(name)}</span>${hiddenTag}${promotedTag}${districtTag}${suffix}</span>`; // v228: 이름은 붙이고 태그(🔁퐁당승급·관내 등)는 줄바꿈 허용
     const label = `${nameLabel}${timeStr ? `<span class="chip-ts"${histAttr} style="${eventId?'cursor:pointer;text-decoration:underline dotted;':''}">${timeStr}</span>` : ''}${lateTag}${lessonTag}${guestInviteTag}`;
     let chipClass = e.hidden ? 'name-chip name-chip-hidden' : 'name-chip';
     if(hasAdminPower()){
