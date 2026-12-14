@@ -724,6 +724,8 @@
   .qc-mode button.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-dark);}
   .qc-text{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px;}
   /* v213: 사이트 입장 잠금(공용 비밀번호) — 잠긴 동안 본문 전체 숨김 */
+  html.need-login .wrap > :not(.header):not(.season-banner), html.need-login .bottom-nav, html.need-login .qc-fab{display:none !important;} /* v229: 로그인 전엔 일정·명단 숨김 */
+  html.need-login .login-need-note{display:block !important;}
   html.gate-locked .wrap, html.gate-locked .bottom-nav, html.gate-locked .qc-fab, html.gate-locked #seasonFx{display:none !important;}
   #siteGate{display:none;position:fixed;inset:0;z-index:5000;background:var(--bg);color:var(--ink);align-items:center;justify-content:center;padding:24px;}
   html.gate-locked #siteGate{display:flex;}
@@ -841,7 +843,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.228</span>
+      <span id="buildVersionTop" class="build-version-top">v.230</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -1239,10 +1241,11 @@
 // ===== Supabase 연동 =====
 const SUPABASE_URL = 'https://osdeuvkpamwogxpwpccx.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_w1vWV8KIdgamXNtmWu2VxA_2yppk-ai';
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// v230: 모든 DB 요청에 로그인 세션 토큰(x-ignis-token)을 실어 보냄 — 서버가 "누가 요청했는지" 확인해 권한을 판단
+const sb = (function(){ let t = ''; try{ t = localStorage.getItem('ignis-session') || ''; }catch(e){}
+  return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, t ? { global: { headers: { 'x-ignis-token': t } } } : {}); })();
 
 const WEEKDAY_KR = ["일","월","화","수","목","금","토"];
-const ADMIN_PASSWORD_HASH = "47a427797f196bee636348eeff3b3790363fc8b87a7c499145b434c732732c61";
 async function hashSHA256(str){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -1758,9 +1761,7 @@ async function loadData(){
       return merged;
     }
     const d = Object.assign(defaultData(), { votes, comments, notifications });
-    const { votes: _v, comments: _c, notifications: _n, ...blobOnly } = d;
-    await sb.from('ignis_state').upsert({ key: STATE_ROW_KEY, value: Object.assign(blobOnly, { _rev: 1 }) });
-    return d;
+    return d; // v230: 로그인 전(서버가 읽기를 막음)엔 빈 화면 — 예전처럼 기본값을 서버에 덮어쓰지 않음
   }catch(e){
     console.error('Supabase 불러오기 실패', e);
     return defaultData();
@@ -1817,8 +1818,8 @@ async function saveData(){
         // (예전 방식은 "로컬에 그 키가 있으면 무조건 로컬 우선"이라, 오래된 로컬 스냅샷을 들고 있던 세션이
         //  아무 저장이나 하면 다른 사람이 방금 바꾼 값을 되돌려버리는 문제가 있었음)
         // null 값은 "명시적으로 삭제됨"을 의미하며, 병합 후 실제로 키를 제거한다.
-        const MERGE_MAP_FIELDS = ['memberPins','fingerprintChecks','court3Confirmed','genderFlex','preClosed',
-          'inviteCourts','inviteClosed','genderClosed','capacityOverrides','tournamentMarks','eventOverrides','cancelStats','sameDayCancelStats','notifiedFlags','feeStatus','memberInfo','court3Booked','courtBooker','dayCapacity','skippedDates','monthlyChampions','pendingApproval','approvedAt','districtOverrides','staffOverrides','wholeCancelled','voteHistory','ballStock','ballStockLastRefill','ballRefillHistory','removedMembers','vip3Members','vip3WelcomePending','socialEvents','siteSettings'];
+        const MERGE_MAP_FIELDS = ['fingerprintChecks','court3Confirmed','genderFlex','preClosed',
+          'inviteCourts','inviteClosed','genderClosed','capacityOverrides','tournamentMarks','eventOverrides','cancelStats','sameDayCancelStats','notifiedFlags','memberInfo','court3Booked','courtBooker','dayCapacity','skippedDates','monthlyChampions','pendingApproval','approvedAt','districtOverrides','staffOverrides','wholeCancelled','voteHistory','ballStock','ballStockLastRefill','ballRefillHistory','removedMembers','vip3Members','vip3WelcomePending','socialEvents','siteSettings'];
         const MERGE_ARRAY_FIELDS = ['fingerprintExtraTargets'];
         MERGE_ARRAY_FIELDS.forEach(field => {
           // 배열 필드는 합집합으로 병합 (둘 중 하나라도 추가했으면 유지)
@@ -1876,6 +1877,8 @@ async function saveData(){
       }
     }catch(e){ console.error('저장 전 최신값 병합 실패 — 데이터 보호를 위해 이번 저장은 건너뜀', e); return false; }
     const { votes, comments, notifications, penalties, warnings, ...blobData } = state.data; // penalties/warnings는 ignis_penalties/ignis_warnings 정규테이블이 진짜 소스이고, 매 로드시 refreshWarningDataFromServer()로 재구성되는 파생 캐시라 JSON blob 저장 대상에서 제외
+    delete blobData.feeStatus; // v230: 회비는 ignis_fee_status 테이블로 분리
+    delete blobData.memberPins; // v229: PIN은 서버 비공개 테이블에만 — 공개 데이터에 다시 쓰지 않음
     blobData._rev = freshRev + 1; // v218: 최신값 번호 + 1 — 오래된 번호로 저장하면 DB가 거부(ignis_state_rev_guard_trg)
     const { error } = await sb.from('ignis_state').upsert({ key: STATE_ROW_KEY, value: blobData, updated_at: new Date().toISOString() });
     if(error){ if(String(error.message || '').includes('stale_write')){ console.warn('동시 저장 충돌 — 다음 주기에 다시 저장', error.message); return false; } throw error; }
@@ -1884,10 +1887,52 @@ async function saveData(){
     return true;
   }catch(e){ console.error('Supabase 저장 실패', e); return false; }
 }
+// v229: 로그인은 서버에서 PIN을 확인하고 세션 토큰을 받음(브라우저에 이름만 저장하던 방식 폐지)
+const SESSION_KEY = 'ignis-session';
+function getSessionToken(){ try{ return localStorage.getItem(SESSION_KEY) || ''; }catch(e){ return ''; } }
+function setSessionToken(t){ try{ if(t) localStorage.setItem(SESSION_KEY, t); else localStorage.removeItem(SESSION_KEY); }catch(e){} }
+async function rpc(fn, args){ const { data, error } = await sb.rpc(fn, args); if(error) throw error; return data; }
 async function loadMyName(){
-  try{ return localStorage.getItem('ignis-my-name') || ""; }catch(e){ return ""; }
+  try{ localStorage.removeItem('ignis-my-name'); }catch(e){} // 예전 방식(이름만 저장) 흔적 제거
+  const tok = getSessionToken();
+  if(!tok) return "";
+  try{
+    const r = await rpc('ignis_whoami', { p_token: tok });
+    if(r && r.ok){ state.sessionAdmin = !!r.admin; return r.name; }
+    setSessionToken(''); return "";
+  }catch(e){
+    console.error('세션 확인 실패 — 잠시 이전 로그인 이름으로 표시', e);
+    try{ return localStorage.getItem('ignis-session-name') || ""; }catch(e2){ return ""; }
+  }
 }
-async function saveMyName(name){ try{ localStorage.setItem('ignis-my-name', name); }catch(e){} }
+async function saveMyName(name){ try{ if(name) localStorage.setItem('ignis-session-name', name); else localStorage.removeItem('ignis-session-name'); }catch(e){} }
+async function logoutSession(){
+  const tok = getSessionToken();
+  setSessionToken(''); await saveMyName('');
+  if(tok){ try{ await rpc('ignis_logout', { p_token: tok }); }catch(e){} }
+}
+// 운영진용: PIN을 설정한(로그인한 적 있는) 회원 이름 목록 — 서버에서만 확인 가능
+async function loadFeeStatus(){
+  if(!(state.myIsStaff || state.sessionAdmin)) return;
+  try{
+    const { data, error } = await sb.from('ignis_fee_status').select('k,status');
+    if(error) throw error;
+    const m = {}; (data || []).forEach(r => { m[r.k] = r.status; });
+    state.data.feeStatus = m;
+  }catch(e){ console.error('회비 불러오기 실패', e); }
+}
+async function loadLoginNames(){
+  // 로그인 전: 서버가 데이터 읽기를 막으므로, 이름 고르기에 필요한 회원 명단만 따로 받음
+  try{
+    const r = await rpc('ignis_member_names', {});
+    if(r){ state.data.extraMembers = r.extra || []; state.data.removedMembers = r.removed || {}; state.data.pendingApproval = r.pending || {}; }
+  }catch(e){ console.error('회원 명단 불러오기 실패', e); }
+}
+async function refreshPinSetNames(){
+  try{ const r = await rpc('ignis_pin_set_names', { p_token: getSessionToken() }); state.pinSetNames = Array.isArray(r) ? r : null; }
+  catch(e){ state.pinSetNames = null; }
+  return state.pinSetNames;
+}
 
 
 function pickVariant(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
@@ -2096,6 +2141,7 @@ function renderMeBox(){
   if(changePinBtn) changePinBtn.style.display = state.myName ? 'inline-block' : 'none';
   const bottomNav = document.getElementById('bottomNav');
   if(bottomNav) bottomNav.style.display = state.myName ? 'flex' : 'none';
+  document.documentElement.classList.toggle('need-login', !state.myName);
   if(state.myName){
     const gLabel = state.myGender === '여' ? '여자' : '남자';
     const gClass = state.myGender === '여' ? 'female' : 'male';
@@ -2104,7 +2150,10 @@ function renderMeBox(){
       ${state.myDistrict ? `<span class="district-tag">${state.myDistrict}</span>` : ''}
       ${state.myIsStaff ? `<span class="staff-tag">${state.myRole || '운영진'}</span>` : ''}
       <button id="changeNameBtn">변경</button>`;
-    document.getElementById('changeNameBtn').onclick = () => {
+    document.getElementById('changeNameBtn').onclick = async () => {
+      if(!confirm('로그아웃할까요?')) return;
+      await logoutSession();
+      location.reload(); return;
       state.myName=""; state.myGender=""; state.myDistrict=""; state.myIsStaff=false; state.myRole="";
       state.adminMode=false;
       state.pending = {};
@@ -2126,7 +2175,8 @@ function renderMeBox(){
         <select id="customGender"><option value="여">여자</option><option value="남">남자</option></select>
         <select id="customDistrict"><option value="관내">관내</option><option value="관외">관외</option></select>
       </span>
-      <button id="saveNameBtn">확인</button>`;
+      <button id="saveNameBtn">확인</button>
+      <div class="login-need-note" style="display:none;width:100%;margin-top:8px;font-size:calc(12px * var(--font-scale, 1));color:var(--ink-soft);line-height:1.5;">🔒 회원만 볼 수 있어요. 이름을 고르고 비밀번호 4자리로 로그인해 주세요.<br>처음이면 초기 비밀번호 <b>0001</b>, 비밀번호를 잊었으면 운영진에게 초기화를 요청해 주세요.</div>`;
     const nameSearchInput = document.getElementById('nameSearchInput');
     nameSearchInput.oninput = () => {
       const sel2 = document.getElementById('nameSelect');
@@ -2157,13 +2207,9 @@ function renderMeBox(){
           return;
         }
 
-        if(!state.data.extraMembers) state.data.extraMembers = [];
-        state.data.extraMembers.push({ name, gender, district, is_staff:false, role:"" });
-        if(!state.data.pendingApproval) state.data.pendingApproval = {};
-        state.data.pendingApproval[name] = true;
-        markDirty('pendingApproval', name);
-        pushNotification(`🚨 신규 가입 신청: "${name}"님이 직접 이름을 입력해 가입 신청했습니다. 회원관리에서 승인해 주세요.`);
-        await saveData();
+        let sr = null;
+        try{ sr = await rpc('ignis_signup', { p_name: name, p_gender: gender, p_district: district }); }catch(e){}
+        if(!sr || !sr.ok){ alert(sr && sr.error === 'exists' ? `"${name}" 님은 이미 등록된 이름이에요. 목록에서 선택해 주세요.` : '가입 신청을 보내지 못했어요. 다시 시도해 주세요.'); return; }
         alert(`"${name}" 님, 가입 신청이 접수됐어요! 🙌\n\n관리자 승인 후 로그인해서 이용하실 수 있어요. 운영진에게 알려주시면 빠르게 승인해드릴게요.`);
         return;
       } else {
@@ -2173,46 +2219,38 @@ function renderMeBox(){
           alert(`"${name}" 님은 아직 관리자 승인 대기 중이에요. 운영진에게 문의해 주세요.`);
           return;
         }
-        const pins = state.data.memberPins || {};
-        if(pins[name]){
-          const lockState = getPinLockState(name);
-          if(Date.now() < lockState.lockUntil){
-            const secs = Math.ceil((lockState.lockUntil - Date.now())/1000);
-            alert(`비밀번호를 너무 많이 틀렸습니다. ${secs}초 후 다시 시도해 주세요.`);
-            return;
-          }
-          const entered = prompt(`"${name}" 님, 본인 확인용 4자리 비밀번호를 입력해 주세요.`);
-          if(entered === null) return;
-          const enteredHash = await hashSHA256(entered);
-          const storedIsHash = /^[a-f0-9]{64}$/.test(pins[name]);
-          const matches = storedIsHash ? (enteredHash === pins[name]) : (entered === pins[name]);
-          if(!matches){
-            lockState.attempts = (lockState.attempts || 0) + 1;
-            if(lockState.attempts >= 5){
-              setPinLockState(name, { attempts: 0, lockUntil: Date.now() + 60000 });
-              alert('비밀번호를 5회 틀렸습니다. 1분 후 다시 시도해 주세요.');
-            } else {
-              setPinLockState(name, lockState);
-              alert(`비밀번호가 일치하지 않습니다. (실패 ${lockState.attempts}/5)`);
-            }
-            return;
-          }
-          if(!storedIsHash){
-            // 기존 평문 PIN으로 로그인 성공 시, 이번 기회에 조용히 해시로 업그레이드
-            state.data.memberPins[name] = enteredHash;
-            markDirty('memberPins', name);
-            await saveData();
-          }
-          setPinLockState(name, { attempts: 0, lockUntil: 0 });
-        } else {
-          const initialPin = prompt(`"${name}" 님, 처음 로그인하시네요! 초기 비밀번호(기본값: 0001)를 입력해 주세요.\n로그인 후 우측 상단 "🔑 비밀번호 변경"에서 원하는 번호로 바꿀 수 있습니다.`);
-          if(initialPin === null) return;
-          if(initialPin !== '0001'){ alert('초기 비밀번호는 0001입니다. 다시 시도해 주세요.'); return; }
-          state.data.memberPins[name] = await hashSHA256(initialPin);
-          markDirty('memberPins', name);
-          pushNotification(`🆕 "${name}"님이 처음으로 로그인했습니다. (초기 비밀번호 사용)`);
-          await saveData();
+        const entered = prompt(`"${name}" 님, 비밀번호 4자리를 입력해 주세요.\n(처음 로그인이면 초기 비밀번호 0001)`);
+        if(entered === null) return;
+        let r;
+        try{ r = await rpc('ignis_login', { p_name: name, p_pin: String(entered).trim() }); }
+        catch(e){ console.error('로그인 오류', e); alert('로그인 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+        if(!r || !r.ok){
+          const err = r && r.error;
+          const msg = err === 'format' ? '비밀번호는 숫자 4자리예요.'
+            : err === 'initial' ? '처음 로그인이시면 초기 비밀번호 0001을 입력해 주세요.'
+            : err === 'locked' ? `비밀번호를 너무 많이 틀렸습니다. ${(r && r.wait) || 60}초 후 다시 시도해 주세요.`
+            : err === 'wrong' ? `비밀번호가 일치하지 않습니다. (실패 ${(r && r.fails) || 1}/5)`
+            : '로그인에 실패했어요. 다시 시도해 주세요.';
+          alert(msg); return;
         }
+        setSessionToken(r.token);
+        await saveMyName(name);
+        if(r.first){
+          // v230: 초기 비밀번호(0001)로 들어오면 새 비밀번호를 정해야 다음으로 넘어감
+          let done = false;
+          while(!done){
+            const np = prompt('처음 로그인하셨어요! 앞으로 쓸 비밀번호 4자리를 정해 주세요. (0001은 사용할 수 없어요)');
+            if(np === null){ alert('새 비밀번호를 정해야 이용할 수 있어요.'); continue; }
+            if(!/^\d{4}$/.test(np) || np === '0001'){ alert('0001이 아닌 숫자 4자리로 입력해 주세요.'); continue; }
+            const np2 = prompt('확인을 위해 한 번 더 입력해 주세요.');
+            if(np2 !== np){ alert('두 번 입력한 비밀번호가 달라요. 다시 정해 주세요.'); continue; }
+            try{ const cr = await rpc('ignis_change_pin', { p_token: r.token, p_old: '0001', p_new: np }); done = !!(cr && cr.ok); if(!done) alert('설정하지 못했어요. 다시 시도해 주세요.'); }
+            catch(e){ alert('서버에 연결하지 못했어요. 다시 시도해 주세요.'); }
+          }
+          try{ await sb.from('ignis_notifications').insert({ ts: Date.now(), body: `🆕 "${name}"님이 초기 비밀번호로 처음 로그인해 새 비밀번호를 정했습니다. (본인이 아니면 운영진이 PIN초기화)`, read: false, meta: { category: 'system' } }); }catch(e){}
+        }
+        location.reload(); // 로그인 세션으로 데이터를 다시 불러옴
+        return;
       }
       state.myName = name;
       applyMemberInfo(name);
@@ -3482,11 +3520,13 @@ async function buildWeeklyReport(){
   lines.push(`🔐 지문체크 미완료 (${notDone.length}/${targets.length}명)`);
   lines.push(notDone.length ? notDone.join(', ') : '전원 완료');
   lines.push('');
-  const pins = state.data.memberPins || {};
-  const notJoined = getActiveMembers().filter(m => !pins[m.name]).map(m => m.name);
-  lines.push(`🚫 로그인·비밀번호 미설정 (${notJoined.length}명)`);
-  lines.push(notJoined.length ? notJoined.join(', ') : '전원 로그인 완료');
-  lines.push('');
+  const pinSet = state.pinSetNames || await refreshPinSetNames();
+  if(pinSet){
+    const notJoined = getActiveMembers().filter(m => !pinSet.includes(m.name)).map(m => m.name);
+    lines.push(`🚫 로그인·비밀번호 미설정 (${notJoined.length}명)`);
+    lines.push(notJoined.length ? notJoined.join(', ') : '전원 로그인 완료');
+    lines.push('');
+  }
   lines.push('📌 사이트 운영 특이사항');
   lines.push(`이번 주 기준 · 관외 비율 승인대기 ${pendingReview}건 · 긴급참석 승인대기 ${pendingLate}건 · 관외대기(승급대기) ${pendingGwaeWait}건`);
   lines.push('');
@@ -3882,6 +3922,7 @@ async function amIRunner(){
   }catch(e){ return true; }
 }
 async function runAutoPromotions(){
+  if(!state.myName || !getSessionToken()) return false; // v230: 로그인한 회원 화면에서만 자동 처리
   let changed = false;
   if(await checkMyAutoApprovedPopup()) changed = true; // 본인 대상 팝업은 모든 접속자가 각자 확인
   if(!(await amIRunner())){ if(changed) await saveData(); return changed; }
@@ -6536,8 +6577,9 @@ async function skipOccurrence(eventId){
   // 삭제는 되돌리기 어려운 액션이라, 실행 직전 관리자 비밀번호를 한 번 더 확인 (실수 클릭 방지)
   const confirmPw = prompt('삭제를 진행하려면 관리자 비밀번호를 입력해 주세요.');
   if(confirmPw === null) return; // 취소
-  const confirmPwHash = await hashSHA256(confirmPw);
-  if(confirmPwHash !== ADMIN_PASSWORD_HASH){ alert('비밀번호가 올바르지 않아 삭제가 취소되었습니다.'); return; }
+  let pwOk = false;
+  try{ pwOk = await rpc('ignis_check_admin_pw', { p_token: getSessionToken(), p_pw: confirmPw }); }catch(e){}
+  if(!pwOk){ alert('비밀번호가 올바르지 않아 삭제가 취소되었습니다.'); return; }
 
   if(choice === '이 일정 삭제'){
     // 1회성 이벤트는 skippedDates로 숨기는 대신 템플릿 자체를 완전히 삭제(어차피 재사용 안 되는 1회용이라 죽은 템플릿으로 남는 걸 방지)
@@ -6618,10 +6660,13 @@ document.getElementById('adminToggle').onclick = async () => {
     if(state.myIsStaff){
       state.adminMode = true;
     } else {
+      if(!state.myName){ alert('먼저 로그인해 주세요.'); return; }
       const pw = prompt('관리자 비밀번호를 입력하세요.');
       if(pw === null) return;
-      const pwHash = await hashSHA256(pw);
-      if(pwHash !== ADMIN_PASSWORD_HASH){ alert('비밀번호가 올바르지 않습니다.'); return; }
+      let r = null;
+      try{ r = await rpc('ignis_admin_login', { p_token: getSessionToken(), p_pw: pw }); }catch(e){}
+      if(!r || !r.ok){ alert(r && r.error === 'locked' ? '비밀번호를 여러 번 틀려 5분간 잠겼어요.' : '비밀번호가 올바르지 않습니다.'); return; }
+      state.sessionAdmin = true;
       state.adminMode = true;
     }
   } else {
@@ -6886,8 +6931,8 @@ function renderMemberMgmt(){
   const box = document.getElementById('memberMgmtBody');
   if(!hasAdminPower()){ box.innerHTML = ""; return; }
   const active = getActiveMembers().slice().sort((a,b)=>a.name.localeCompare(b.name,'ko'));
-  const pins = state.data.memberPins || {};
-  const notJoined = active.filter(m => !pins[m.name]).map(m => m.name);
+  if(state.pinSetNames === undefined){ state.pinSetNames = null; refreshPinSetNames().then(() => renderMemberMgmt()); }
+  const notJoined = state.pinSetNames ? active.filter(m => !state.pinSetNames.includes(m.name)).map(m => m.name) : [];
   box.innerHTML = `
     <div style="font-size:calc(12px * var(--font-scale, 1));font-weight:700;margin-bottom:8px;color:var(--ink-soft);">회원 관리 (${active.length}명) · 관리자만 비밀번호 확인 가능</div>
     ${notJoined.length ? `<div class="notjoined-box">🚫 아직 로그인·비밀번호 미설정 (${notJoined.length}명): ${notJoined.map(escapeHtml).join(', ')}</div>` : `<div class="notjoined-box ok">✅ 전원 로그인 완료</div>`}
@@ -6908,9 +6953,9 @@ function renderMemberMgmt(){
           <button class="pin-reset-btn" data-toggle-district="${escapeHtml(m.name)}">${m.district === '관내' ? '→관외로' : '→관내로'}</button>
           <button class="pin-reset-btn" data-toggle-vip3="${escapeHtml(m.name)}" title="유니온 3번코트(새벽 포함) 확보 확인 권한">${isVip3(m.name) ? 'VIP3 해제' : 'VIP3 지정'}</button>
           <button class="pin-reset-btn" data-toggle-staff="${escapeHtml(m.name)}" title="운영진 지정시 접속시 자동 관리자모드 진입">${m.is_staff ? '★운영진 해제' : '운영진 지정'}</button>
-          <span class="m-pin">PIN ${pins[m.name] ? '설정됨 🔒' : '미설정'}</span>
+          <span class="m-pin">PIN ${state.pinSetNames ? (state.pinSetNames.includes(m.name) ? '설정됨 🔒' : '미설정') : '확인 중'}</span>
           ${isPending ? `<button class="pin-reset-btn" data-approve-member="${escapeHtml(m.name)}" style="background:var(--brand-soft);color:var(--brand-dark);">✅승인</button>` : ''}
-          ${pins[m.name] ? `<button class="pin-reset-btn" data-reset-pin="${escapeHtml(m.name)}">PIN초기화</button>` : ''}
+          ${state.pinSetNames && state.pinSetNames.includes(m.name) ? `<button class="pin-reset-btn" data-reset-pin="${escapeHtml(m.name)}">PIN초기화</button>` : ''}
           <button class="pin-reset-btn" data-issue-warning="${escapeHtml(m.name)}">⚠️경고</button>
           ${warnCount > 0 ? `<button class="pin-reset-btn" data-clear-warnings="${escapeHtml(m.name)}">경고 전체삭제</button>` : ''}
           ${!m.is_staff ? `<button class="del-btn" data-remove-member="${escapeHtml(m.name)}">탈퇴처리</button>` : `<span style="font-size:calc(10px * var(--font-scale, 1));color:var(--ink-soft);">운영진</span>`}
@@ -6970,10 +7015,12 @@ function renderMemberMgmt(){
     btn.onclick = async () => {
       const name = btn.getAttribute('data-reset-pin');
       if(!confirm(`"${name}" 님의 비밀번호(PIN)를 초기화하시겠습니까? 다음 로그인 시 새 비밀번호를 다시 설정하게 됩니다.`)) return;
-      state.data.memberPins[name] = null;
-      markDirty('memberPins', name);
+      let r = null;
+      try{ r = await rpc('ignis_reset_pin', { p_token: getSessionToken(), p_target: name }); }catch(e){}
+      if(!r || !r.ok){ alert('초기화하지 못했어요. 운영진으로 다시 로그인한 뒤 시도해 주세요.'); return; }
       pushNotification(`${state.myName}(관리자)님이 "${name}"님의 비밀번호를 초기화했습니다.`);
-      await saveData();
+      await refreshPinSetNames();
+      alert(`"${name}"님 비밀번호를 초기화했어요. 다음 로그인 때 초기 비밀번호 0001로 들어오면 됩니다.`);
       renderMemberMgmt();
       renderNotifBell();
     };
@@ -9587,11 +9634,12 @@ function renderMemberPanel(){
     const k = feeKey(feeMonth, b.dataset.mpFee);
     if(!state.data.feeStatus) state.data.feeStatus = {};
     const cur = state.data.feeStatus[k];
-    state.data.feeStatus[k] = cur === 'unpaid' ? 'exempt' : (cur === 'exempt' ? null : 'unpaid');
-    markDirty('feeStatus', k);
+    const nv = cur === 'unpaid' ? 'exempt' : (cur === 'exempt' ? null : 'unpaid');
+    state.data.feeStatus[k] = nv;
     const top = body.scrollTop; renderMemberPanel(); body.scrollTop = top;
-    const ok = await saveData();
-    if(!ok) alert('저장에 실패했습니다. 다시 시도해 주세요.');
+    // v230: 회비는 운영진만 보는 별도 테이블(ignis_fee_status)에 저장
+    const res = nv ? await sb.from('ignis_fee_status').upsert({ k, status: nv, updated_by: state.myName, updated_at: new Date().toISOString() }) : await sb.from('ignis_fee_status').delete().eq('k', k);
+    if(res.error){ state.data.feeStatus[k] = cur; renderMemberPanel(); alert('저장에 실패했습니다. 운영진으로 로그인했는지 확인해 주세요.'); }
   });
   body.querySelectorAll('[data-mp-edit]').forEach(w => w.onclick = () => { mpEditing = mpEditing === w.dataset.mpEdit ? null : w.dataset.mpEdit; const top = body.scrollTop; renderMemberPanel(); body.scrollTop = top; });
   if(mpEditing){
@@ -9774,22 +9822,17 @@ document.getElementById('refreshBtn').onclick = async () => {
 
 document.getElementById('changePinBtn').onclick = async () => {
   if(!state.myName) return;
-  const pins = state.data.memberPins || {};
   const current = prompt('현재 비밀번호를 입력해 주세요.');
   if(current === null) return;
-  const currentHash = await hashSHA256(current);
-  const stored = pins[state.myName];
-  const storedIsHash = stored && /^[a-f0-9]{64}$/.test(stored);
-  const matches = storedIsHash ? (currentHash === stored) : (current === stored);
-  if(!matches){ alert('현재 비밀번호가 일치하지 않습니다.'); return; }
   const newPin = prompt('새 비밀번호(4자리 숫자)를 입력해 주세요.');
   if(newPin === null) return;
   if(!/^\d{4}$/.test(newPin)){ alert('4자리 숫자로 입력해 주세요.'); return; }
-  state.data.memberPins[state.myName] = await hashSHA256(newPin);
-  markDirty('memberPins', state.myName);
-  const ok = await saveData();
-  if(ok) alert('비밀번호가 변경되었습니다.');
-  else alert('저장에 실패했습니다. 다시 시도해 주세요.');
+  try{
+    const r = await rpc('ignis_change_pin', { p_token: getSessionToken(), p_old: String(current).trim(), p_new: newPin });
+    if(r && r.ok) alert('비밀번호가 변경되었습니다. (다른 기기는 다시 로그인해야 해요)');
+    else if(r && r.error === 'session') alert('로그인이 만료됐어요. 다시 로그인해 주세요.');
+    else alert('현재 비밀번호가 일치하지 않습니다.');
+  }catch(e){ alert('서버에 연결하지 못했어요. 다시 시도해 주세요.'); }
 };
 
 
@@ -9820,7 +9863,8 @@ async function init(){
   lastDataSnapshot = JSON.stringify(data);
   state.myName = myName;
   try{ await refreshWarningDataFromServer(); }catch(e){ console.error('경고/페널티 초기로드 오류', e); }
-  if(myName){ applyMemberInfo(myName); logVisit(myName); startHeartbeatPresence(); }
+  if(myName){ applyMemberInfo(myName); logVisit(myName); startHeartbeatPresence(); await loadFeeStatus(); }
+  else { await loadLoginNames(); }
   try{ renderMeBox(); }catch(e){ console.error('renderMeBox 오류', e); }
   try{ renderTabs(); }catch(e){ console.error('renderTabs 오류', e); }
   try{ syncAdminUI(); }catch(e){ console.error('syncAdminUI 오류', e); }
@@ -9891,7 +9935,7 @@ async function init(){
       try{ checkVip3WelcomePopup(); }catch(e){ console.error('VIP3 환영팝업 오류', e); }
       try{ checkSaturdayCourt3Reminder(); }catch(e){ console.error('토요일 3번코트 리마인더 오류', e); }
     }catch(e){ console.error('주기적 갱신 오류', e); }
-  }, 60000);
+  }, 30000); // v230: 서버 잠금 후엔 실시간 알림 대신 30초마다 갱신
 }
 init();
 

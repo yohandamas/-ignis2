@@ -2604,3 +2604,20 @@ v182에서 "처음불참/대기→불참" 전부 포함하도록 넓혔는데, "
 | 원인 | 이름+승급태그+관내/관외를 한 줄(nowrap)로 묶어서, v224의 긴 태그("🔁퐁당승급")가 들어가자 칸(grid 1fr)이 내용만큼 넓어져 카드 밖으로 밀림. 360px 기준 여자 칸 170px·overflow 25px 측정 |
 | 수정 | .attend-boxes/.sub-boxes를 minmax(0,1fr)로 고정, 칸 min-width:0. 이름(번호+이름)만 붙이고 태그는 줄바꿈 허용, 관내/관외 태그는 안 쪼개지게 nowrap. 다크 테마에서 🔁 퐁당/연참 요약칸 이름이 안 보이던 색도 테마 배경에 맞춤 |
 | 검증 | 같은 명단으로 360px: 수정 전 overflow 25px → 수정 후 0, 네 칸 모두 149px 동일 |
+
+## v229. 보안 ①단계 — PIN·로그인 서버 확인 + 로그인해야만 보임 (2026-12-07) — wip
+| 항목 | 내용 |
+|---|---|
+| 문제 | 회원 PIN 68개가 공개 데이터(ignis_state.memberPins)에 있었음(평문 24·SHA 44), 로그인은 브라우저에 이름만 저장(바꾸면 남으로 행세), 관리자 비밀번호 해시가 코드에 있어 오프라인 대입 가능 |
+| DB | ignis_member_auth(bcrypt PIN, 실패횟수·잠금), ignis_sessions(토큰 180일), ignis_admin_secret — RLS 켜고 정책 없음(외부 접근 불가). RPC: ignis_login(이름,PIN→토큰, 5회 실패 1분 잠금, 첫 로그인 0001), ignis_whoami, ignis_logout, ignis_change_pin(다른 기기 로그아웃), ignis_admin_login(관리자 비번 서버 확인, 5회 실패 5분 잠금), ignis_check_admin_pw(삭제 재확인), ignis_reset_pin·ignis_pin_set_names(운영진). 기존 SHA PIN은 첫 로그인 때 bcrypt로 교체 |
+| 사이트 | 로그인·비번변경·PIN초기화·관리자모드·삭제 재확인을 서버 함수로. 토큰은 localStorage ignis-session. 예전 ignis-my-name 제거 → 업데이트 후 회원 전원 1회 재로그인. 로그인 전엔 일정·명단·하단메뉴 숨김(html.need-login). saveData가 memberPins를 공개 데이터에 쓰지 않음. ADMIN_PASSWORD_HASH 상수 삭제 |
+| 배포 후 | sql/sec1b_PIN_공개데이터삭제.sql 실행(공개 데이터·백업에서 PIN 삭제 + 재유입 차단 트리거) |
+| 남은 것 | 데이터 자체는 아직 API로 읽기·쓰기 가능 → ②운영진 ③회원 단계에서 서버 차단 |
+
+## v230. 보안 ②③단계 — 요청마다 세션 토큰, 서버 권한 잠금 준비, 회비 분리 (2026-12-07) — wip
+| 항목 | 내용 |
+|---|---|
+| 사이트 | 모든 DB 요청에 헤더 x-ignis-token(로그인 세션). 로그인·로그아웃 후 새로고침. 첫 로그인(0001)이면 새 비번 2번 입력해야 진행(0001 불가), 운영진 알림. 로그인 전엔 서버 함수 ignis_member_names로 이름 목록만, 가입 신청은 ignis_signup. 회비는 ignis_fee_status 테이블(운영진만) 읽기·쓰기, 공유 데이터에서 feeStatus 제외. 로그인 전엔 자동 처리 안 돌림. 갱신 주기 60→30초(잠금 후 실시간 알림 대신) |
+| DB(적용) | sec2a: ignis_me()/ignis_me_staff()(헤더 토큰→세션), ignis_member_names, ignis_signup, ignis_fee_status(+기존 33건 이전, 운영진 정책), ignis_sec_audit, change_pin 0001 금지 |
+| DB(12/14 실행) | sql/sec2b_잠금_12-14당일.sql — 모든 "누구나" 정책 삭제 → 로그인 회원만 읽기, 페널티·경고는 본인+운영진, 참석은 본인/내가 초대한 게스트/운영진 + 남의 행은 자동 전환(대기→참석, 참석→대기, 대기→불참)만, 공유 데이터의 운영진 설정 25개 항목은 회원이 바꾸면 원래 값으로 되돌리고 기록, 일정은 회원이 유니온 1회성 추가만. 되돌리기: sec2b_되돌리기.sql |
+| 리허설 | 실제 DB에서 잠금 SQL을 적용 후 자동 롤백하는 방식으로 검증 — 비로그인 0건, 회원 설정변경 되돌림·자동기록 허용·남의 참석 추가/수정/삭제 차단·자동승급 허용, 운영진 회비 33건·설정 변경 가능 |
