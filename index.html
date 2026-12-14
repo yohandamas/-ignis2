@@ -623,6 +623,24 @@
   .qc-fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:900;background:var(--brand);color:#fff;border:0;border-radius:28px;padding:13px 18px;font-size:15px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer}
   [data-theme="courtnight"] .qc-fab{color:#111}
   body:has(#panelBackdrop.show) .qc-fab{display:none !important;} /* v212: 하단 패널이 열려 있으면 떠 있는 버튼 숨김(패널 내용 가림 방지) */
+  /* v232: 운영진 메뉴 줄, 맨 위로·새로고침, 참석자 없는 일정 접기 */
+  .admin-tools-row{justify-content:space-between;margin-top:-2px;}
+  .admin-tools-label{font-size:calc(11px * var(--font-scale, 1));font-weight:800;color:var(--ink-soft);}
+  .fab-mini-stack{position:fixed;right:16px;bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-direction:column;gap:8px;align-items:flex-end;}
+  .fab-mini{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  .fab-mini:active{transform:scale(.94);}
+  .fab-mini.spin{animation:fabspin .8s linear infinite;}
+  @keyframes fabspin{to{transform:rotate(360deg)}}
+  #fabTopBtn{opacity:0;pointer-events:none;transition:opacity .2s;}
+  #fabTopBtn.show{opacity:1;pointer-events:auto;}
+  .fab-toast{position:fixed;right:16px;bottom:calc(244px + env(safe-area-inset-bottom,0px));z-index:901;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;padding:7px 11px;border-radius:10px;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;max-width:70vw;}
+  .fab-toast.show{opacity:1;transform:none;}
+  body:has(#panelBackdrop.show) .fab-mini-stack{display:none !important;}
+  html.need-login .fab-mini-stack{display:none !important;}
+  .event.ev-collapsed > :not(.time-of-day-badge):not(.ev-top):not(.tournament-banner):not(.ev-expand-btn){display:none !important;}
+  .event.ev-collapsed .ev-top .court3-note,.event.ev-collapsed .ev-top .dawn-note,.event.ev-collapsed .ev-top .badge-row,.event.ev-collapsed .ev-top .u3-add-btn:not(.booked){display:none !important;}
+  .event.ev-collapsed{padding-bottom:8px !important;opacity:.92;}
+  .ev-expand-btn{display:block;width:100%;margin-top:6px;border:1px dashed var(--line);background:transparent;color:var(--ink-soft);border-radius:10px;padding:7px 10px;font-size:calc(12px * var(--font-scale, 1));font-weight:700;cursor:pointer;text-align:center;}
   .qc-fab.social{bottom:calc(132px + env(safe-area-inset-bottom,0px));background:#8A5CC7;color:#fff !important;}
   .admin-slot-banner{margin:10px 0;padding:10px 12px;border:2px solid #D4A017;border-radius:14px;background:linear-gradient(135deg,#FFF6DA,#FFE6A3);color:#4A3200;box-shadow:0 3px 10px rgba(212,160,23,.28);}
   .admin-slot-banner .asb-title{display:flex;align-items:center;gap:6px;font-size:calc(14px * var(--font-scale, 1));font-weight:900;letter-spacing:-.2px;}
@@ -835,20 +853,27 @@
   <script>
     try{
       // v209: 스킨은 운영진이 사이트 전체로 지정(siteSettings.skin). 회원은 라이트/다크만 개인 선택. 첫 화면 깜빡임 방지용으로 마지막 사이트 스킨 캐시 사용
+      // v232: 기본 라이트 · 회원 선택은 라이트/다크만 · 12/24~25(또는 운영진 지정)만 특수 스킨
       const _p = localStorage.getItem('ignis-theme');
-      let _t = (_p === 'light' || _p === 'dark') ? _p : (localStorage.getItem('ignis-site-skin-cache') || 'light');
+      const _sk = localStorage.getItem('ignis-site-skin-cache') || 'light';
+      let _t = (_sk === 'xmas' || _sk === 'yearend') ? _sk : (_p === 'dark' ? 'dark' : 'light');
       if(['dark','xmas','yearend'].includes(_t)) document.documentElement.setAttribute('data-theme', _t);
     }catch(e){}
   </script>
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.231</span>
+      <span id="buildVersionTop" class="build-version-top">v.232</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
-      <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
       <button id="themeLightBtn" class="theme-btn">☀️ 라이트</button>
       <button id="themeDarkBtn" class="theme-btn">🌙 다크</button>
+    </div>
+  </div>
+  <!-- v232: 운영 규칙·사이트 설정은 아랫줄로 분리, 관리자 모드·운영진만 보임 -->
+  <div class="theme-toggle-row admin-tools-row" id="adminToolsRow" style="display:none;">
+    <span class="admin-tools-label">🛠 운영진 메뉴</span>
+    <div class="theme-toggle-right">
       <button id="rulesAdminBtn" class="theme-btn" style="display:none;">📏 운영 규칙</button>
       <button id="skinAdminBtn" class="theme-btn" style="display:none;">⚙️ 사이트 설정</button>
     </div>
@@ -1067,13 +1092,9 @@
 
   <details class="admin-collapse" id="memberStatsPanel"><summary class="admin-collapse-head">📈 회원별 상세 통계</summary><div class="admin-collapse-body" id="memberStatsBody"></div></details>
   <details class="admin-collapse" id="dashboardPanel"><summary class="admin-collapse-head">📊 운영 대시보드</summary><div class="admin-collapse-body" id="dashboardBody"></div></details>
+  <details class="admin-collapse" id="warningMgmtPanel" style="display:none;"><summary class="admin-collapse-head">⚠️ 경고 관리 (운영진)</summary><div class="admin-collapse-body" id="warningMgmtBody"></div></details>
   <details class="admin-collapse" id="memberMgmtPanel"><summary class="admin-collapse-head">👥 회원 관리</summary><div class="admin-collapse-body" id="memberMgmtBody"></div></details>
   <details class="admin-collapse" id="templateList"><summary class="admin-collapse-head">📋 반복일정 목록</summary><div class="admin-collapse-body" id="templateListBody"></div></details>
-  <details class="admin-collapse" id="addSocialForm" style="display:none;"><summary class="admin-collapse-head">🍻 모임·행사 추가</summary><div class="admin-collapse-body">
-    <button type="button" id="socialNewBtn" style="width:100%;border:0;background:#8A5CC7;color:#fff;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;">🍻 새 모임·행사 등록</button>
-    <div class="hint" style="margin:8px 0 6px;">송년회·회식·워크숍 등 테니스 외 일정 — 제목·장소·시간·안내 항목을 자유롭게 입력할 수 있어요.</div>
-    <div id="socialAdminList"></div>
-  </div></details>
   <details class="admin-collapse" id="addEventForm"><summary class="admin-collapse-head">➕ 일정 추가</summary><div class="admin-collapse-body">
     <div class="qc-quick-row" style="grid-template-columns:1fr 1fr 1fr;"><button type="button" id="formQuickCourtBtn">🎾 1회 코트 일정</button><button type="button" id="formUnion3Btn">🎾 유니온 3번 추가</button><button type="button" id="formQuickSocialBtn" class="social">🍻 모임·행사</button></div>
     <div class="hint" style="margin:0 0 8px;">아래는 매주 반복되는 정기 코트 일정 등록용이에요.</div>
@@ -1099,11 +1120,23 @@
     <div class="field">또는 특정 날짜 1회만 (갑자기 생긴 이벤트성 일정용)<input id="newSpecificDate" type="date"></div>
     <div class="field">정원 직접 지정(선택, 월례대회 등 대규모 이벤트용 — 비우면 코트수×6명 자동계산)<input id="newCustomCapacity" type="number" min="1" placeholder="예: 40"></div>
     <button id="addEventBtn">일정 추가</button>
+    <!-- v232: 모임·행사 추가를 일정 추가 안으로 이동 -->
+  <details class="admin-collapse sub-collapse" id="addSocialForm" style="display:none;margin-top:12px;"><summary class="admin-collapse-head">🍻 모임·행사 추가</summary><div class="admin-collapse-body">
+    <button type="button" id="socialNewBtn" style="width:100%;border:0;background:#8A5CC7;color:#fff;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;">🍻 새 모임·행사 등록</button>
+    <div class="hint" style="margin:8px 0 6px;">송년회·회식·워크숍 등 테니스 외 일정 — 제목·장소·시간·안내 항목을 자유롭게 입력할 수 있어요.</div>
+    <div id="socialAdminList"></div>
+  </div></details>
     <div class="hint">코트당 정원 6명 기준으로 자동 계산됩니다(유니온 3번코트 포함 복수코트는 확보 전까지 임시 축소, 확보 후 정상 정원). 반복 일정은 올해 12월 31일까지 생성됩니다. 특정 날짜를 입력하면 그 날 하루만 생성돼요. 월례대회처럼 여러 코트를 묶어 큰 규모로 진행할 땐 "코트" 칸에 콤마로 여러 코트를 입력하고(예: 1,2,3), "정원 직접 지정"에 실제 참석 규모(예: 40)를 넣어주세요.</div>
   </div></details>
   <!-- v205→v206: 일정 빠른 추가(1회성) — 일반 일정과 똑같이 올라가고, 특수이벤트는 카드의 "✨ 특수이벤트"로 따로 지정 -->
   <button id="quickSocialFab" class="qc-fab social" style="display:none !important;">🍻 모임</button>
   <button id="quickCourtFab" class="qc-fab" style="display:none;">➕ 추가</button>
+  <!-- v232: ➕추가 위에 맨 위로 · 새로고침(최신 변경 확인) -->
+  <div class="fab-mini-stack" id="fabMiniStack">
+    <button type="button" class="fab-mini" id="fabRefreshBtn" aria-label="새로고침(최신 변경 확인)" title="새로고침">🔄</button>
+    <button type="button" class="fab-mini" id="fabTopBtn" aria-label="맨 위로" title="맨 위로">⬆</button>
+  </div>
+  <div class="fab-toast" id="fabToast"></div>
   <!-- v224: 유니온 3번 코트 추가(개인 예약 후 일정 올리기) -->
   <div id="union3AddSheet" class="qc-dim" style="display:none;">
     <div class="qc-sheet" role="dialog" aria-label="유니온 3번 코트 추가">
@@ -1174,7 +1207,7 @@
       <h3>⚙️ 사이트 설정 <span style="font-size:12px;color:var(--ink-faint);font-weight:500;">(전체 회원에게 적용)</span></h3>
       <div class="qc-lbl">스킨</div>
       <div class="qc-chips" id="skinChips" style="margin-top:10px;"></div>
-      <div class="hint" style="margin-top:8px;">자동 = 12월 연말 · 12/23~25 크리스마스 · 그 외 기본(라이트). 회원은 라이트/다크만 개인 선택할 수 있어요.</div>
+      <div class="hint" style="margin-top:8px;">자동 = 12/24~25에만 🎄 크리스마스, 그 외엔 기본(라이트). 회원은 라이트/다크만 개인 선택할 수 있어요.</div>
       <div class="gate-admin">
         <b>🔒 사이트 공용 비밀번호</b>
         <div class="hint" id="gateAdminStatus" style="margin-top:4px;"></div>
@@ -4270,6 +4303,7 @@ function renderCombinedWaitingList(counts, eventId, skip){
   return html || `<span class="chip-empty">-</span>`;
 }
 
+const evExpandedIds = new Set(); // v232: 회원이 펼친 빈 일정(다시 그려도 유지)
 function renderEventCard(ev){
   const counts = computedCounts(ev);
   const myVote = getVote(ev.id);
@@ -4855,6 +4889,24 @@ function renderEventCard(ev){
     adminMoveMember(ev.id, name, `attend-${m ? m.gender : '남'}`);
   };
   renderComments(ev, card.querySelector(`#comments-${ev.id}`));
+
+  // v232: 참석·대기가 한 명도 없는 일정은 제목만 보이게 접어 둠(눌러서 펼치기). 참석자가 생기면 자동으로 펼쳐짐.
+  //       화면 표시만 바꾸고(클래스) 카드 내용·기능은 그대로 둠
+  if(state.myName && !ev.tournament && !ev.isSpecialEvent && (counts.regularTotal || 0) === 0 && (counts.waiting || 0) === 0){
+    const opened = evExpandedIds.has(ev.id);
+    if(!opened) card.classList.add('ev-collapsed');
+    const eb = document.createElement('button');
+    eb.type = 'button'; eb.className = 'ev-expand-btn';
+    eb.textContent = opened ? '접기 ▴' : '👥 아직 참석자가 없어요 · 펼쳐서 참석하기 ▾';
+    eb.onclick = (e) => {
+      e.stopPropagation();
+      const nowCollapsed = card.classList.toggle('ev-collapsed');
+      if(nowCollapsed) evExpandedIds.delete(ev.id); else evExpandedIds.add(ev.id);
+      eb.textContent = nowCollapsed ? '👥 아직 참석자가 없어요 · 펼쳐서 참석하기 ▾' : '접기 ▴';
+    };
+    const top = card.querySelector('.ev-top');
+    if(top && top.nextSibling) card.insertBefore(eb, top.nextSibling); else card.appendChild(eb);
+  }
 
   if(!state.myName){
     const evTop = card.querySelector('.ev-top');
@@ -6673,13 +6725,17 @@ function syncAdminUI(){
   document.getElementById('addSocialForm').style.display = on ? 'block' : 'none';
   document.getElementById('skinAdminBtn').style.display = on ? 'inline-block' : 'none'; // v209: 스킨은 운영진만
   document.getElementById('rulesAdminBtn').style.display = on ? 'inline-block' : 'none'; // v215
+  document.getElementById('adminToolsRow').style.display = on ? 'flex' : 'none'; // v232: 운영진 메뉴 줄(관리자 모드에서만)
   if(!on) document.getElementById('rulesSheet').style.display = 'none';
   if(on) renderSocialAdminList();
   document.getElementById('templateList').style.display = on ? 'block' : 'none';
   document.getElementById('memberMgmtPanel').style.display = on ? 'block' : 'none';
-  document.getElementById('dashboardPanel').style.display = on ? 'block' : 'none';
-  document.getElementById('memberStatsPanel').style.display = on ? 'block' : 'none';
-  if(on){ renderDashboard(); renderMonthlyMemberStats(); }
+  // v232: 회원별 상세 통계·운영 대시보드는 로그인한 모든 회원에게 공개. 경고는 "⚠️ 경고 관리"로 분리해 관리자 모드에서만
+  const loggedIn = !!state.myName;
+  document.getElementById('dashboardPanel').style.display = loggedIn ? 'block' : 'none';
+  document.getElementById('memberStatsPanel').style.display = loggedIn ? 'block' : 'none';
+  document.getElementById('warningMgmtPanel').style.display = on ? 'block' : 'none';
+  if(loggedIn){ renderDashboard(); renderMonthlyMemberStats(); }
   renderTemplateList();
   renderMemberMgmt();
   if(on){
@@ -6727,7 +6783,7 @@ document.getElementById('adminToggle').onclick = async () => {
 function renderDashboard(){
   const box = document.getElementById('dashboardBody');
   if(!box) return;
-  if(!hasAdminPower()){ box.innerHTML = ''; return; }
+  if(!state.myName){ box.innerHTML = ''; return; } // v232: 대시보드(참석 추이)는 회원 공개
 
   // 1) 최근 4주 참석 추이 (진행 중인 이번주는 제외, 완료된 지난 4주만)
   const now = new Date(); now.setHours(0,0,0,0);
@@ -6773,10 +6829,17 @@ function renderDashboard(){
     `).join('') : `<div style="font-size:calc(11px * var(--font-scale, 1));color:var(--ink-faint);">경고 이력이 없습니다.</div>`}
   `;
 
-  box.innerHTML = trendHtml + warningHtml + `
+  // v232: 경고 이력·회원별 경고 관리는 대시보드에서 빼서 "⚠️ 경고 관리"(관리자 모드 전용)로 분리
+  box.innerHTML = trendHtml;
+  const wbox = document.getElementById('warningMgmtBody');
+  if(wbox){
+    if(hasAdminPower()){
+      wbox.innerHTML = warningHtml + `
     <div class="manual-divider" style="margin-top:14px;">⚠️ 경고 현황 (회원별 관리)</div>
   ` + renderDisciplinaryHtml();
-  wireDisciplinaryButtons(box);
+      wireDisciplinaryButtons(wbox);
+    } else wbox.innerHTML = '';
+  }
 }
 
 function computeMemberRankingReport(start, end){
@@ -6930,7 +6993,7 @@ function renderMonthlyMemberStats(period){
     ? arr.map((r,i) => `${i+1}. ${escapeHtml(r.name)} (${r.count}회)`).join('<br>')
     : `<span style="color:var(--ink-faint);">${emptyLabel}</span>`;
   const rankingHtml = `
-    <div class="manual-divider" style="margin-top:14px;">🏅 회원별 참석 랭킹 (상위·하위 10명, 남녀 각각)</div>
+    <div class="manual-divider" style="margin-top:14px;">🏅 회원별 참석 랭킹 (${hasAdminPower() ? '상위·하위 10명' : '상위 10명'}, 남녀 각각)</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
       <div style="background:var(--brand-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
         <b>🚹 남자 상위 10명</b><br>${rankList(rankReport.maleTop10, '데이터 없음')}
@@ -6938,14 +7001,14 @@ function renderMonthlyMemberStats(period){
       <div style="background:var(--rose-soft, #fde8ef);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
         <b>🚺 여자 상위 10명</b><br>${rankList(rankReport.femaleTop10, '데이터 없음')}
       </div>
-      <div style="background:var(--danger-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
+      ${hasAdminPower() ? `<div style="background:var(--danger-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
         <b>🚹 남자 하위 10명</b><br>${rankList(rankReport.maleBottom10, '데이터 없음')}
-      </div>
-      <div style="background:var(--danger-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
+      </div>` : ''}
+      ${hasAdminPower() ? `<div style="background:var(--danger-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
         <b>🚺 여자 하위 10명</b><br>${rankList(rankReport.femaleBottom10, '데이터 없음')}
-      </div>
+      </div>` : ''}
     </div>
-    <button id="memberRankCsvBtn" style="width:100%;background:var(--brand);color:#fff;border:none;border-radius:8px;padding:8px;font-weight:700;cursor:pointer;">⬇️ 참석랭킹 CSV로 다운로드 (엑셀에서 열기)</button>
+    ${hasAdminPower() ? `<button id="memberRankCsvBtn" style="width:100%;background:var(--brand);color:#fff;border:none;border-radius:8px;padding:8px;font-weight:700;cursor:pointer;">⬇️ 참석랭킹 CSV로 다운로드 (엑셀에서 열기)</button>` : ''}
   `;
 
   body.innerHTML = `
@@ -9197,24 +9260,26 @@ function renderAll(){ applySiteGate(); applyEffectiveTheme(); renderCalendar(); 
 // v209: 스킨 = 운영진이 정하는 사이트 전체 설정(state.data.siteSettings.skin: auto|courtnight|xmas|yearend).
 // 회원 개인 선택은 라이트/다크만(localStorage 'ignis-theme' = site|light|dark). 예전 저장값(courtnight 등)은 "기본"으로 간주
 function currentSeasonTheme(){
+  // v232: 특수 스킨은 크리스마스(12/24~25)만 자동. 연말 스킨은 운영진이 사이트 설정에서 직접 고를 때만
   const n = new Date(), m = n.getMonth() + 1, d = n.getDate();
-  if(m === 12 && d >= 23 && d <= 25) return 'xmas';
-  if(m === 12) return 'yearend';
+  if(m === 12 && (d === 24 || d === 25)) return 'xmas';
   return null;
 }
 function siteSkin(){
   const set = (state.data && state.data.siteSettings && state.data.siteSettings.skin) || 'auto';
-  if(set === 'auto' || set === 'courtnight') return currentSeasonTheme() || 'light'; // v214: 코트나이트 삭제 — 기본은 라이트
-  return set;
+  // v232: 운영진 선택지는 "자동(12/24~25 크리스마스)" / "항상 기본(라이트)" 두 가지. 예전 저장값(연말·크리스마스 고정·코트나이트)은 자동으로 취급
+  if(set === 'light') return 'light';
+  return currentSeasonTheme() || 'light';
 }
-function personalTheme(){ let p = 'site'; try{ p = localStorage.getItem('ignis-theme') || 'site'; }catch(e){} return (p === 'light' || p === 'dark') ? p : 'site'; }
+function personalTheme(){ let p = 'light'; try{ p = localStorage.getItem('ignis-theme') || 'light'; }catch(e){} return p === 'dark' ? 'dark' : 'light'; } // v232: 기본(사이트) 선택 삭제 — 라이트가 기본
 let _appliedTheme = null;
 function applyEffectiveTheme(){
   const sk = siteSkin();
   try{ localStorage.setItem('ignis-site-skin-cache', sk); }catch(e){}
   const pt = personalTheme();
-  const theme = pt === 'site' ? sk : pt;
-  ['themeSiteBtn','themeLightBtn','themeDarkBtn'].forEach(id => { const b = document.getElementById(id); if(b) b.classList.toggle('active', (id === 'themeSiteBtn' && pt === 'site') || (id === 'themeLightBtn' && pt === 'light') || (id === 'themeDarkBtn' && pt === 'dark')); });
+  const special = (sk === 'xmas' || sk === 'yearend');
+  const theme = special ? sk : pt; // v232: 특수 스킨 기간엔 특수 스킨, 평소엔 회원이 고른 라이트/다크
+  ['themeLightBtn','themeDarkBtn'].forEach(id => { const b = document.getElementById(id); if(b) b.classList.toggle('active', !special && ((id === 'themeLightBtn' && pt === 'light') || (id === 'themeDarkBtn' && pt === 'dark'))); });
   if(theme === _appliedTheme) return;
   _appliedTheme = theme;
   applyTheme(theme, false);
@@ -9283,13 +9348,12 @@ function startSeasonFx(mode){
   }
   seasonFx.raf = requestAnimationFrame(draw);
 }
-document.getElementById('themeSiteBtn').onclick = () => pickTheme('site');
 document.getElementById('themeLightBtn').onclick = () => pickTheme('light');
 document.getElementById('themeDarkBtn').onclick = () => pickTheme('dark');
 // 운영진 스킨 시트
-const SKIN_OPTIONS = [['auto','🗓 자동'],['light','☀️ 기본(라이트)'],['xmas','🎄 크리스마스'],['yearend','🥂 연말']];
+const SKIN_OPTIONS = [['auto','🗓 자동 (12/24~25만 🎄 크리스마스)'],['light','☀️ 항상 기본(특수 스킨 끔)']]; // v232
 function renderSkinSheet(){
-  const cur = (state.data && state.data.siteSettings && state.data.siteSettings.skin) || 'auto';
+  const cur = ((state.data && state.data.siteSettings && state.data.siteSettings.skin) === 'light') ? 'light' : 'auto'; // v232
   document.getElementById('skinChips').innerHTML = SKIN_OPTIONS.map(([k, l]) => `<span class="qc-chip${cur === k ? ' on' : ''}" data-skin="${k}">${l}</span>`).join('');
   document.querySelectorAll('#skinChips [data-skin]').forEach(c => c.onclick = async () => {
     if(!hasAdminPower()) return;
@@ -9884,6 +9948,27 @@ document.getElementById('fontSizeBtn').onclick = () => {
   applyFontScale(saved);
 })();
 
+// v232: ➕추가 위 미니 버튼 — 맨 위로 / 새로고침(서버 최신값 다시 불러와 변경 확인)
+(function(){
+  const topBtn = document.getElementById('fabTopBtn'), refBtn = document.getElementById('fabRefreshBtn'), toast = document.getElementById('fabToast');
+  if(topBtn){
+    topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    const onScroll = () => topBtn.classList.toggle('show', window.scrollY > 400);
+    window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  }
+  let tt = 0;
+  const showToast = (t) => { if(!toast) return; toast.textContent = t; toast.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('show'), 2600); };
+  if(refBtn) refBtn.onclick = async () => {
+    if(refBtn.classList.contains('spin')) return;
+    refBtn.classList.add('spin');
+    try{
+      await document.getElementById('refreshBtn').onclick();
+      const d = new Date(), hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+      showToast(`✅ 최신 상태로 새로고침했어요 (${hm})`);
+    }catch(e){ showToast('⚠️ 새로고침에 실패했어요'); }
+    refBtn.classList.remove('spin');
+  };
+})();
 document.getElementById('refreshBtn').onclick = async () => {
   const btn = document.getElementById('refreshBtn');
   const original = btn.textContent;
