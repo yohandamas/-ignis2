@@ -851,6 +851,35 @@
   </div>
 </div>
 <script>
+/* ===== 미리보기 전용 안전장치 (preview-v232 브랜치에만 있음, 실제 배포본엔 없음) =====
+   실제 회원 데이터를 "읽기만" 함. 참석·댓글·설정 저장, 자동 승급 실행은 모두 막힘(서버로 안 감).
+   로그인·로그아웃·내 정보 확인만 서버로 보냄. */
+(function(){
+  const ALLOW_RPC = ['ignis_login','ignis_logout','ignis_whoami','ignis_member_names','ignis_pin_status','ignis_pin_set_names','ignis_admin_login','ignis_check_admin_pw','ignis_change_pin'];
+  const realFetch = window.fetch.bind(window);
+  window.__previewBlocked = [];
+  window.fetch = function(input, init){
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if(url.indexOf('supabase.co') >= 0 && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS'){
+      const m = url.match(/\/rpc\/([a-z_]+)/);
+      if(!(m && ALLOW_RPC.indexOf(m[1]) >= 0)){
+        window.__previewBlocked.push(method + ' ' + url.split('/rest/v1/')[1]);
+        const body = m && m[1] === 'acquire_ignis_runner' ? 'false' : (m ? 'null' : '[]');
+        return Promise.resolve(new Response(body, { status: m ? 200 : 201, headers: { 'Content-Type': 'application/json' } }));
+      }
+    }
+    return realFetch(input, init);
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    const b = document.createElement('div');
+    b.textContent = '👀 v232 미리보기 — 실제 데이터를 보기만 해요. 참석·댓글·설정은 저장되지 않아요.';
+    b.style.cssText = 'position:sticky;top:0;z-index:99998;background:#8A5CC7;color:#fff;font-size:12px;font-weight:700;text-align:center;padding:7px 10px;';
+    document.body.insertBefore(b, document.body.firstChild);
+  });
+})();
+</script>
+<script>
   // v213: 이 기기에서 입장 확인을 한 번도 안 했으면 데이터가 올 때까지 본문을 숨김(외부인에게 일정이 잠깐 보이는 것 방지)
   try{ if(!localStorage.getItem('ignis-gate-ok')) document.documentElement.classList.add('gate-locked'); }catch(e){ document.documentElement.classList.add('gate-locked'); }
   setTimeout(function(){ var m = document.getElementById('gateMsg'), f = document.getElementById('gateForm'); if(m && f && f.style.display !== 'block' && document.documentElement.classList.contains('gate-locked')) m.innerHTML = '회원 전용 페이지입니다.<br>연결이 느려요. 잠시 후 새로고침해 주세요.'; }, 12000);
