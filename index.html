@@ -444,6 +444,11 @@
   .comment-row{font-size:calc(12px * var(--font-scale, 1));color:var(--ink);padding:4px 0;display:flex;gap:6px;align-items:flex-start;}
   .comment-row b{color:var(--brand-dark);flex-shrink:0;}
   .c-del{border:none;background:none;color:var(--danger);font-size:calc(10px * var(--font-scale, 1));cursor:pointer;}
+  .comment-row b.ai-mascot{display:inline-flex;flex-direction:column;align-items:center;gap:0;min-width:44px;line-height:1.1;}
+  .ai-mascot-img{width:40px;height:40px;object-fit:contain;display:block;}
+  .ai-mascot-name{font-size:calc(10px * var(--font-scale, 1));font-weight:800;}
+  .ai-ragon .ai-mascot-name{color:#E8650A;} .ai-menggun .ai-mascot-name{color:#1F7A3A;} .ai-mengsun .ai-mascot-name{color:#D6588A;}
+  .comment-row.ai-comment-row{align-items:center;}
   .comment-row .c-del{margin-left:auto;border:none;background:none;color:var(--danger);font-size:calc(10px * var(--font-scale, 1));cursor:pointer;}
   .comment-add{display:flex;gap:6px;margin-top:6px;}
   .comment-add input{flex:1;border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:calc(12px * var(--font-scale, 1));}
@@ -898,7 +903,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.232</span>
+      <span id="buildVersionTop" class="build-version-top">v.233</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeLightBtn" class="theme-btn">☀️ 라이트</button>
@@ -4952,10 +4957,36 @@ function renderEventCard(ev){
   return card;
 }
 
+// v233: 이그니스 삼형제 — AI관리자 댓글을 화면에서만 역할별 마스코트로 표시 (서버 작성자 '🤖 AI관리자'는 그대로)
+//  라곤(L)=일정·공지·운영 / 맹군(M)=참석·승급·대기·매칭 / 맹순(S)=환영·안내·문의(운영진 확인 요청 포함)
+const MASCOT_BASE = 'https://ignisapp-zeta.vercel.app/mascot/';
+const MASCOTS = { ragon:{ name:'라곤', badge:'L' }, menggun:{ name:'맹군', badge:'M' }, mengsun:{ name:'맹순', badge:'S' } };
+const MASCOT_EXPR = { default:'01_default', smile:'02_smile', info:'03_info', celebrate:'04_celebrate', warn:'05_warn', rest:'06_rest' };
+function isAiAdminName(n){ return typeof n === 'string' && n.indexOf('AI관리자') !== -1; }
+function pickMascot(text){
+  const t = String(text || '');
+  let who;
+  if(/운영진 확인|승인 필요|문의|환영|반가/.test(t)) who = 'mengsun';
+  else if(/📢|코트취소|선마감|마감 처리|날씨|3번 ?코트|복구되었|새벽 레슨|코트를 추가로|시간 조정/.test(t)) who = 'ragon';
+  else who = 'menggun';
+  let ex = 'default';
+  if(/승급되었|확보 완료|예약 완료|복구되었|늘었어요|즉시 확정/.test(t)) ex = 'celebrate';
+  else if(/🚨|⚠️|코트취소|불참으로|초과|긴급/.test(t)) ex = 'warn';
+  else if(/마감 처리|선마감|마감되었/.test(t)) ex = 'rest';
+  else if(/^🎾/.test(t)) ex = 'smile';
+  else if(/사유|📚|🌡️|📢|안내|검토|필요/.test(t)) ex = 'info';
+  return { who, ex };
+}
+function mascotNameHtml(text){
+  const { who, ex } = pickMascot(text);
+  const m = MASCOTS[who];
+  const src = `${MASCOT_BASE}${who}_${MASCOT_EXPR[ex]}_128.webp`;
+  return `<b class="ai-mascot ai-${who}" title="이그니스 마스코트 ${m.name} · AI관리자 자동 안내"><img class="ai-mascot-img" src="${src}" alt="${m.name}" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode('🤖'))"><span class="ai-mascot-name">${m.name}</span></b>`;
+}
 function renderComments(ev, container){
   const list = state.data.comments[ev.id] || [];
   container.innerHTML = list.map((c,idx) => `
-    <div class="comment-row"><b>${getDisplayTitleIcon(c.name)}${escapeHtml(c.name)}</b><span class="chip-ts">${formatTimestamp(c.ts)}</span><span>${escapeHtml(c.text)}</span>
+    <div class="comment-row${isAiAdminName(c.name) ? ' ai-comment-row' : ''}">${isAiAdminName(c.name) ? mascotNameHtml(c.text) : `<b>${getDisplayTitleIcon(c.name)}${escapeHtml(c.name)}</b>`}<span class="chip-ts">${formatTimestamp(c.ts)}</span><span>${escapeHtml(c.text)}</span>
       ${(hasAdminPower() || c.name===state.myName) ? `<button class="c-del" data-idx="${idx}">삭제</button>` : ''}
     </div>`).join('') +
     `<div class="comment-add">
