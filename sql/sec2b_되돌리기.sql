@@ -2,6 +2,7 @@
 begin;
 drop trigger if exists ignis_votes_guard_trg on public.ignis_votes;
 drop trigger if exists ignis_state_guard_trg on public.ignis_state;
+drop trigger if exists ignis_notif_guard_trg on public.ignis_notifications;
 do $$ declare r record; begin
   for r in select schemaname, tablename, policyname from pg_policies
            where schemaname='public' and tablename in ('ignis_state','ignis_votes','ignis_comments','ignis_notifications','ignis_penalties','ignis_warnings','ignis_ball_checkouts','ignis_visits','ignis_presence','ignis_attend_cancels','ignis_match_sessions')

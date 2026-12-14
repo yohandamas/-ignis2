@@ -843,7 +843,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.230</span>
+      <span id="buildVersionTop" class="build-version-top">v.231</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeSiteBtn" class="theme-btn">🎾 기본</button>
@@ -942,10 +942,10 @@
         <p>코트 1개면 6명, 2개면 12명, 3개면 18명이 기본 정원입니다. 이 인원을 넘으면 자동으로 "대기"로 등록되고, 자리가 나면 신청 순서대로 자동 승급됩니다.</p>
       </div>
       <div class="manual-item">
-        <div class="manual-h">② 유니온 3번코트 = 변동 정원</div>
-        <p>유니온 3번코트는 당일 현장에서 직접 이름을 적어야 확보되는 코트라, 확보 여부를 미리 알 수 없어요. 그래서 3번코트가 포함된 일정은:</p>
-        <p>· <strong>확보 전</strong>: 3번코트를 뺀 나머지 코트 기준으로만 우선 모집 (예: 2코트 중 3번 포함 → 우선 8명만)<br>
-        · <strong>현장에서 확보 확인되면</strong>: 정상 정원(코트수×6명)으로 자동 확대되고, 대기자가 순서대로 승급</p>
+        <div class="manual-h">② 유니온 3번코트 = 예약한 사람이 직접 추가</div>
+        <p>유니온 3번코트는 회원이 개인 예약에 성공하면 일정에 직접 올리는 코트예요. 일반 코트와 똑같이 코트당 정원(기본 6명, 동절기·날씨에 따라 운영진이 조정)으로 계산돼요.</p>
+        <p>· 같은 시간대 유니온 일정이 있으면 <strong>"🎾 3번 코트 추가"</strong>로 그 일정에 붙이고, 없으면 새 일정이 만들어져요.<br>
+        · 3번 코트가 더해지면 정원이 늘고, 대기자가 순서대로 자동 승급돼요. 예약자 이름이 일정에 표시돼요.</p>
       </div>
       <div class="manual-item">
         <div class="manual-h">③ 2코트 일정의 성별 유연 승급</div>
@@ -1677,10 +1677,17 @@ async function insertCommentRow(eventId, name, text, ts){
     return data.id;
   }catch(e){ console.error('댓글 저장 실패', e); return null; }
 }
-async function postAiAdminComment(eventId, text){
+async function postAiAdminComment(eventId, text, key){
   const ts = Date.now();
   const name = '🤖 AI관리자';
   if(!state.data.comments[eventId]) state.data.comments[eventId] = [];
+  // v231: 서버 함수로 작성 — 서버가 일정+내용(또는 처리 키) 기준으로 중복을 막고, 누가 실행했는지 기록함.
+  //       (보안 잠금 후 회원은 "AI관리자" 이름으로 직접 댓글을 쓸 수 없음) 함수가 아직 없으면 예전 방식으로 진행
+  try{
+    const r = await rpc('ignis_ai_comment', { p_event_id: eventId, p_body: text, p_key: key || null });
+    if(r && r.ok){ if(r.id && !r.dup) state.data.comments[eventId].push({ id: r.id, name, text, ts }); return; }
+    if(r && (r.error === 'rate' || r.error === 'format' || r.error === 'session')) return;
+  }catch(e){ if(!/ignis_ai_comment|function|schema cache|404/i.test(String(e && (e.message || e.code)))) { console.error('AI관리자 댓글 서버함수 오류', e); return; } }
 
   // 여러 세션이 동시에 같은 승급/전환을 감지해서 각자 댓글을 남기는 것을 방지:
   // 같은 이벤트(코트)에 핵심 내용이 동일한 AI관리자 댓글이 이미 있으면 건너뜀 (서버 기준 재확인)
@@ -1928,8 +1935,44 @@ async function loadLoginNames(){
     if(r){ state.data.extraMembers = r.extra || []; state.data.removedMembers = r.removed || {}; state.data.pendingApproval = r.pending || {}; }
   }catch(e){ console.error('회원 명단 불러오기 실패', e); }
 }
+// v231: 임시 비밀번호 발급 결과 — 이 화면에서만 보임. 회원별 1:1 카톡 문구 복사
+function tempPinMsg(x){ return `[이그니스] ${x.name}님 임시 비밀번호: ${x.pin}\n사이트에서 이름 선택 → 임시 비밀번호 입력 → 앞으로 쓸 비밀번호 4자리를 정해 주세요.\n(이 번호는 본인만 보관해 주세요)`; }
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
+  try{ const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
+}
+function showTempPinList(list){
+  const dim = document.createElement('div');
+  dim.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:14px;';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:var(--panel,#fff);color:var(--ink,#111);border-radius:16px;max-width:460px;width:100%;max-height:86vh;overflow:auto;padding:16px;';
+  const h = document.createElement('div'); h.style.cssText = 'font-weight:800;font-size:16px;margin-bottom:4px;'; h.textContent = `🔑 임시 비밀번호 ${list.length}명`;
+  const note = document.createElement('div'); note.style.cssText = 'font-size:12.5px;color:var(--ink-soft,#666);margin-bottom:10px;line-height:1.5;';
+  note.textContent = '이 창을 닫으면 다시 볼 수 없어요. 회원별 "카톡 문구 복사"로 1:1 메시지를 보내 주세요. 단톡방·밴드에는 올리지 마세요.';
+  box.appendChild(h); box.appendChild(note);
+  list.forEach(x => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line,#eee);';
+    const nm = document.createElement('span'); nm.style.cssText = 'flex:1;font-weight:700;'; nm.textContent = x.name;
+    const pn = document.createElement('code'); pn.style.cssText = 'font-size:17px;letter-spacing:2px;'; pn.textContent = x.pin;
+    const cp = document.createElement('button'); cp.className = 'pin-reset-btn'; cp.textContent = '카톡 문구 복사';
+    cp.onclick = async () => { cp.textContent = (await copyText(tempPinMsg(x))) ? '✅ 복사됨' : '실패'; };
+    row.appendChild(nm); row.appendChild(pn); row.appendChild(cp); box.appendChild(row);
+  });
+  const close = document.createElement('button'); close.className = 'pin-reset-btn'; close.style.cssText = 'margin-top:12px;width:100%;'; close.textContent = '다 보냈어요 · 닫기';
+  close.onclick = () => { if(confirm('창을 닫으면 번호를 다시 볼 수 없어요. 닫을까요?')){ dim.remove(); renderMemberMgmt(); } };
+  box.appendChild(close); dim.appendChild(box); document.body.appendChild(dim);
+}
+function pinIsWeak(p){ return p === '0001' || /^(\d)\1{3}$/.test(p) || ['1234','4321','0123'].includes(p); }
+// v231: 회원별 비밀번호 상태 — 'common'(공용 대기) / 'temp'(임시 발급, 아직 안 바꿈) / 'set'(본인이 정함) / 없음(미발급)
 async function refreshPinSetNames(){
-  try{ const r = await rpc('ignis_pin_set_names', { p_token: getSessionToken() }); state.pinSetNames = Array.isArray(r) ? r : null; }
+  try{
+    const st = await rpc('ignis_pin_status', { p_token: getSessionToken() });
+    if(st && typeof st === 'object'){
+      state.pinCommonUntil = st.__common_until || null; delete st.__common_until;
+      state.pinStatus = st; state.pinSetNames = Object.keys(st).filter(n => st[n] === 'set' || st[n] === 'temp'); return state.pinSetNames;
+    }
+  }catch(e){}
+  try{ const r = await rpc('ignis_pin_set_names', { p_token: getSessionToken() }); state.pinSetNames = Array.isArray(r) ? r : null; state.pinStatus = null; }
   catch(e){ state.pinSetNames = null; }
   return state.pinSetNames;
 }
@@ -2219,7 +2262,7 @@ function renderMeBox(){
           alert(`"${name}" 님은 아직 관리자 승인 대기 중이에요. 운영진에게 문의해 주세요.`);
           return;
         }
-        const entered = prompt(`"${name}" 님, 비밀번호 4자리를 입력해 주세요.\n(처음 로그인이면 초기 비밀번호 0001)`);
+        const entered = prompt(`"${name}" 님, 비밀번호 4자리를 입력해 주세요.\n(처음이면 단톡방에 공지된 공용 임시 비밀번호 또는 운영진에게 받은 임시 비밀번호)`);
         if(entered === null) return;
         let r;
         try{ r = await rpc('ignis_login', { p_name: name, p_pin: String(entered).trim() }); }
@@ -2227,8 +2270,8 @@ function renderMeBox(){
         if(!r || !r.ok){
           const err = r && r.error;
           const msg = err === 'format' ? '비밀번호는 숫자 4자리예요.'
-            : err === 'initial' ? '처음 로그인이시면 초기 비밀번호 0001을 입력해 주세요.'
-            : err === 'locked' ? `비밀번호를 너무 많이 틀렸습니다. ${(r && r.wait) || 60}초 후 다시 시도해 주세요.`
+            : (err === 'initial' || err === 'no_pin') ? '지금은 로그인할 수 있는 비밀번호가 없어요.\n(공용 임시 비밀번호 사용 기간이 끝났거나 아직 등록 전이에요)\n운영진에게 "개인 임시 비밀번호"를 받아 로그인해 주세요.'
+            : err === 'locked' ? `비밀번호를 너무 많이 틀렸습니다. ${Math.ceil(((r && r.wait) || 60) / 60)}분 후 다시 시도해 주세요.\n기억나지 않으면 운영진에게 임시 비밀번호를 요청해 주세요.`
             : err === 'wrong' ? `비밀번호가 일치하지 않습니다. (실패 ${(r && r.fails) || 1}/5)`
             : '로그인에 실패했어요. 다시 시도해 주세요.';
           alert(msg); return;
@@ -2236,18 +2279,22 @@ function renderMeBox(){
         setSessionToken(r.token);
         await saveMyName(name);
         if(r.first){
-          // v230: 초기 비밀번호(0001)로 들어오면 새 비밀번호를 정해야 다음으로 넘어감
+          // v231: 공용/임시 비밀번호로 들어오면 새 비밀번호를 정해야 다음으로 넘어감
+          const tempPin = String(entered).trim();
           let done = false;
           while(!done){
-            const np = prompt('처음 로그인하셨어요! 앞으로 쓸 비밀번호 4자리를 정해 주세요. (0001은 사용할 수 없어요)');
+            const np = prompt('처음 로그인하셨어요! 앞으로 쓸 내 비밀번호 4자리를 정해 주세요.\n(임시·공용 비밀번호, 0001, 1234, 같은 숫자 4개는 쓸 수 없어요)');
             if(np === null){ alert('새 비밀번호를 정해야 이용할 수 있어요.'); continue; }
-            if(!/^\d{4}$/.test(np) || np === '0001'){ alert('0001이 아닌 숫자 4자리로 입력해 주세요.'); continue; }
+            if(!/^\d{4}$/.test(np) || pinIsWeak(np) || np === tempPin){ alert('임시 비밀번호와 다른, 쉽지 않은 숫자 4자리로 정해 주세요.'); continue; }
             const np2 = prompt('확인을 위해 한 번 더 입력해 주세요.');
             if(np2 !== np){ alert('두 번 입력한 비밀번호가 달라요. 다시 정해 주세요.'); continue; }
-            try{ const cr = await rpc('ignis_change_pin', { p_token: r.token, p_old: '0001', p_new: np }); done = !!(cr && cr.ok); if(!done) alert('설정하지 못했어요. 다시 시도해 주세요.'); }
-            catch(e){ alert('서버에 연결하지 못했어요. 다시 시도해 주세요.'); }
+            try{
+              const cr = await rpc('ignis_change_pin', { p_token: r.token, p_old: tempPin, p_new: np });
+              done = !!(cr && cr.ok);
+              if(!done) alert(cr && (cr.error === 'weak' || cr.error === 'same') ? '너무 쉬운 번호예요. 다른 번호로 정해 주세요.' : '설정하지 못했어요. 다시 시도해 주세요.');
+            }catch(e){ alert('서버에 연결하지 못했어요. 다시 시도해 주세요.'); }
           }
-          try{ await sb.from('ignis_notifications').insert({ ts: Date.now(), body: `🆕 "${name}"님이 초기 비밀번호로 처음 로그인해 새 비밀번호를 정했습니다. (본인이 아니면 운영진이 PIN초기화)`, read: false, meta: { category: 'system' } }); }catch(e){}
+          try{ await sb.from('ignis_notifications').insert({ ts: Date.now(), body: `🆕 "${name}"님이 임시 비밀번호로 처음 로그인해 새 비밀번호를 정했습니다. (본인이 아니면 운영진이 임시 비밀번호 재발급)`, read: false, meta: { category: 'system' } }); }catch(e){}
         }
         location.reload(); // 로그인 세션으로 데이터를 다시 불러옴
         return;
@@ -6935,7 +6982,10 @@ function renderMemberMgmt(){
   const notJoined = state.pinSetNames ? active.filter(m => !state.pinSetNames.includes(m.name)).map(m => m.name) : [];
   box.innerHTML = `
     <div style="font-size:calc(12px * var(--font-scale, 1));font-weight:700;margin-bottom:8px;color:var(--ink-soft);">회원 관리 (${active.length}명) · 관리자만 비밀번호 확인 가능</div>
-    ${notJoined.length ? `<div class="notjoined-box">🚫 아직 로그인·비밀번호 미설정 (${notJoined.length}명): ${notJoined.map(escapeHtml).join(', ')}</div>` : `<div class="notjoined-box ok">✅ 전원 로그인 완료</div>`}
+    ${notJoined.length ? `<div class="notjoined-box">🚫 아직 본인 비밀번호를 안 정한 회원 (${notJoined.length}명): ${notJoined.map(escapeHtml).join(', ')}</div>` : `<div class="notjoined-box ok">✅ 전원 본인 비밀번호 설정 완료</div>`}
+    ${state.pinCommonUntil ? `<div class="notjoined-box">🔑 공용 임시 비밀번호 사용 중 · ${escapeHtml(new Date(state.pinCommonUntil).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))}까지 (그 뒤엔 "임시PIN 발급"으로 개별 안내)</div>` : ''}
+    ${state.pinStatus ? (() => { const t = active.filter(m => state.pinStatus[m.name] === 'temp').map(m => m.name); return t.length ? `<div class="notjoined-box">⏳ 임시 비밀번호 받고 아직 안 바꾼 회원 (${t.length}명): ${t.map(escapeHtml).join(', ')}</div>` : ''; })() : ''}
+    ${state.isAdmin ? `<button class="pin-reset-btn" id="resetAllCommonBtn" style="margin:6px 6px 10px 0;">🔁 전원 비밀번호 재설정 (공용 임시 비밀번호)</button>${state.pinCommonUntil ? `<button class="pin-reset-btn" id="endCommonBtn" style="margin:6px 0 10px;">⏹ 공용 비밀번호 지금 끝내기</button>` : ''}` : ''}
     <div class="member-add-row">
       <input type="text" id="newMemberName" placeholder="이름">
       <select id="newMemberGender"><option value="여">여자</option><option value="남">남자</option></select>
@@ -6953,9 +7003,9 @@ function renderMemberMgmt(){
           <button class="pin-reset-btn" data-toggle-district="${escapeHtml(m.name)}">${m.district === '관내' ? '→관외로' : '→관내로'}</button>
           <button class="pin-reset-btn" data-toggle-vip3="${escapeHtml(m.name)}" title="유니온 3번코트(새벽 포함) 확보 확인 권한">${isVip3(m.name) ? 'VIP3 해제' : 'VIP3 지정'}</button>
           <button class="pin-reset-btn" data-toggle-staff="${escapeHtml(m.name)}" title="운영진 지정시 접속시 자동 관리자모드 진입">${m.is_staff ? '★운영진 해제' : '운영진 지정'}</button>
-          <span class="m-pin">PIN ${state.pinSetNames ? (state.pinSetNames.includes(m.name) ? '설정됨 🔒' : '미설정') : '확인 중'}</span>
+          <span class="m-pin">PIN ${!state.pinSetNames ? '확인 중' : (state.pinStatus && state.pinStatus[m.name] === 'common') ? '공용비번 대기(아직 로그인 안 함)' : (state.pinStatus && state.pinStatus[m.name] === 'temp') ? '임시 발급(미변경)' : state.pinSetNames.includes(m.name) ? '설정됨 🔒' : '미발급'}</span>
           ${isPending ? `<button class="pin-reset-btn" data-approve-member="${escapeHtml(m.name)}" style="background:var(--brand-soft);color:var(--brand-dark);">✅승인</button>` : ''}
-          ${state.pinSetNames && state.pinSetNames.includes(m.name) ? `<button class="pin-reset-btn" data-reset-pin="${escapeHtml(m.name)}">PIN초기화</button>` : ''}
+          <button class="pin-reset-btn" data-reset-pin="${escapeHtml(m.name)}">임시PIN 발급</button>
           <button class="pin-reset-btn" data-issue-warning="${escapeHtml(m.name)}">⚠️경고</button>
           ${warnCount > 0 ? `<button class="pin-reset-btn" data-clear-warnings="${escapeHtml(m.name)}">경고 전체삭제</button>` : ''}
           ${!m.is_staff ? `<button class="del-btn" data-remove-member="${escapeHtml(m.name)}">탈퇴처리</button>` : `<span style="font-size:calc(10px * var(--font-scale, 1));color:var(--ink-soft);">운영진</span>`}
@@ -7014,17 +7064,49 @@ function renderMemberMgmt(){
   box.querySelectorAll('[data-reset-pin]').forEach(btn => {
     btn.onclick = async () => {
       const name = btn.getAttribute('data-reset-pin');
-      if(!confirm(`"${name}" 님의 비밀번호(PIN)를 초기화하시겠습니까? 다음 로그인 시 새 비밀번호를 다시 설정하게 됩니다.`)) return;
+      if(!confirm(`"${name}" 님에게 임시 비밀번호를 새로 발급할까요?\n지금 쓰던 비밀번호는 바로 사용할 수 없게 되고, 로그인된 기기도 모두 로그아웃돼요.`)) return;
       let r = null;
-      try{ r = await rpc('ignis_reset_pin', { p_token: getSessionToken(), p_target: name }); }catch(e){}
-      if(!r || !r.ok){ alert('초기화하지 못했어요. 운영진으로 다시 로그인한 뒤 시도해 주세요.'); return; }
-      pushNotification(`${state.myName}(관리자)님이 "${name}"님의 비밀번호를 초기화했습니다.`);
+      try{ r = await rpc('ignis_issue_temp_pin', { p_token: getSessionToken(), p_target: name }); }catch(e){}
+      if(!r || !r.ok || !r.pin){ alert('발급하지 못했어요. 운영진으로 다시 로그인한 뒤 시도해 주세요.'); return; }
+      pushNotification(`${state.myName}(운영진)님이 "${name}"님에게 임시 비밀번호를 발급했습니다.`);
       await refreshPinSetNames();
-      alert(`"${name}"님 비밀번호를 초기화했어요. 다음 로그인 때 초기 비밀번호 0001로 들어오면 됩니다.`);
+      showTempPinList([{ name, pin: r.pin }]);
       renderMemberMgmt();
       renderNotifBell();
     };
   });
+  // v231: 전원 재설정 — 공용 임시 비밀번호 + 사용 기간(기본 12/31). 기간 안에 처음 로그인하면 본인 비밀번호를 정함
+  const resetAllBtn = document.getElementById('resetAllCommonBtn');
+  if(resetAllBtn) resetAllBtn.onclick = async () => {
+    const names = getActiveMembers().map(m => m.name);
+    const pin = prompt(`회원 ${names.length}명 전원의 비밀번호를 지우고 "공용 임시 비밀번호"로 바꿔요.\n공용 임시 비밀번호 4자리를 정해 주세요. (0001·1234·같은 숫자 4개 불가)`);
+    if(pin === null) return;
+    if(!/^\d{4}$/.test(pin) || pinIsWeak(pin)){ alert('쉽지 않은 숫자 4자리로 정해 주세요.'); return; }
+    if(prompt('확인을 위해 한 번 더 입력해 주세요.') !== pin){ alert('두 번 입력한 번호가 달라요.'); return; }
+    // 힘찬님 결정(12/07): 비밀번호 교체 기간 12/14~12/31 → 기본 마감일 = 올해 12/31 (1/1부터 사이트 입장 비밀번호 + Vercel)
+    const d = new Date();
+    const def = d.getMonth() === 11 ? `${d.getFullYear()}-12-31` : (() => { const x = new Date(); x.setDate(x.getDate() + 14); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; })();
+    const until = prompt('비밀번호 교체 기간 마감일 — 공용 비밀번호를 언제까지 쓸 수 있게 할까요? (그날 밤 11:59까지)\n형식: 2026-12-31', def);
+    if(until === null) return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(until.trim())){ alert('2026-12-31 형식으로 입력해 주세요.'); return; }
+    const untilIso = new Date(until.trim() + 'T23:59:00+09:00').toISOString();
+    if(!confirm(`정말 진행할까요?\n\n· 회원 ${names.length}명(운영진 포함) 비밀번호가 모두 지워지고 모든 기기가 로그아웃돼요.\n· ${until.trim()} 밤까지는 공용 임시 비밀번호로 처음 로그인 → 본인 비밀번호를 정해요.\n· 그 뒤에 로그인 못 한 회원은 "임시PIN 발급"으로 개별 안내해요.`)) return;
+    let r = null;
+    try{ r = await rpc('ignis_reset_all_common', { p_token: getSessionToken(), p_names: names, p_pin: pin, p_until: untilIso }); }catch(e){}
+    if(!r || !r.ok){ alert(r && r.error === 'admin_only' ? '관리자 모드에서만 할 수 있어요.' : r && r.error === 'until' ? '기간은 오늘 이후 31일 안으로 정해 주세요.' : '재설정하지 못했어요. 다시 시도해 주세요.'); return; }
+    pushNotification(`${state.myName}(관리자)님이 전원 비밀번호를 재설정했습니다. 공용 임시 비밀번호는 ${until.trim()}까지 사용 가능.`);
+    const notice = `[이그니스] 사이트 보안 업데이트 안내 🔐\n\n오늘부터 모든 회원이 다시 로그인하고 비밀번호를 새로 정해요.\n\n1. 사이트 접속 → 내 이름 선택\n2. 공용 임시 비밀번호 ${pin} 입력\n3. 앞으로 쓸 내 비밀번호 4자리 정하기 (두 번 입력)\n\n⏰ 공용 임시 비밀번호는 ${until.trim()}까지만 쓸 수 있어요. 그 뒤에는 운영진에게 개인 임시 비밀번호를 받아야 해요.\n⚠️ 내 이름으로 이미 로그인됐다고 나오면 바로 운영진에게 알려 주세요.`;
+    const ok = await copyText(notice);
+    alert(`전원 재설정 완료 (${r.count}명)\n\n${ok ? '단톡방 공지 문구를 복사해 두었어요. 단톡방에 붙여 넣어 주세요.' : '공지 문구 복사에 실패했어요.'}\n\n관리자님도 지금 로그아웃됐을 수 있어요. 공용 비밀번호로 다시 로그인해 주세요.`);
+    state.pinSetNames = undefined; renderMemberMgmt();
+  };
+  const endCommonBtn = document.getElementById('endCommonBtn');
+  if(endCommonBtn) endCommonBtn.onclick = async () => {
+    if(!confirm('공용 임시 비밀번호를 지금 끝낼까요? 아직 로그인 안 한 회원은 운영진이 개별로 임시 비밀번호를 발급해야 해요.')) return;
+    let r = null; try{ r = await rpc('ignis_end_common', { p_token: getSessionToken() }); }catch(e){}
+    alert(r && r.ok ? '공용 비밀번호 사용을 끝냈어요.' : '처리하지 못했어요. 관리자 모드에서 다시 시도해 주세요.');
+    state.pinSetNames = undefined; renderMemberMgmt();
+  };
   box.querySelectorAll('[data-issue-warning]').forEach(btn => {
     btn.onclick = () => issueWarning(btn.getAttribute('data-issue-warning'));
   });
@@ -9831,6 +9913,7 @@ document.getElementById('changePinBtn').onclick = async () => {
     const r = await rpc('ignis_change_pin', { p_token: getSessionToken(), p_old: String(current).trim(), p_new: newPin });
     if(r && r.ok) alert('비밀번호가 변경되었습니다. (다른 기기는 다시 로그인해야 해요)');
     else if(r && r.error === 'session') alert('로그인이 만료됐어요. 다시 로그인해 주세요.');
+    else if(r && (r.error === 'weak' || r.error === 'same')) alert('너무 쉬운 번호예요(0001·1234·같은 숫자 4개·지금과 같은 번호 불가). 다른 번호로 정해 주세요.');
     else alert('현재 비밀번호가 일치하지 않습니다.');
   }catch(e){ alert('서버에 연결하지 못했어요. 다시 시도해 주세요.'); }
 };

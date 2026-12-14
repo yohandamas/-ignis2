@@ -21,13 +21,14 @@ create policy v_upd on public.ignis_votes for update to anon, authenticated usin
 create policy v_del on public.ignis_votes for delete to anon, authenticated using (ignis_me_staff() or member_name = ignis_me() or invited_by = ignis_me());
 
 create policy c_read on public.ignis_comments for select to anon, authenticated using (ignis_me() is not null);
-create policy c_ins on public.ignis_comments for insert to anon, authenticated with check (member_name = ignis_me() or member_name = '🤖 AI관리자');
-create policy c_del on public.ignis_comments for delete to anon, authenticated using (ignis_me_staff() or member_name = ignis_me() or member_name = '🤖 AI관리자');
+-- v231(GPT 점검 반영): 회원은 자기 이름으로만 댓글. AI관리자 댓글은 서버 함수 ignis_ai_comment 로만 작성, 삭제는 운영진만
+create policy c_ins on public.ignis_comments for insert to anon, authenticated with check (member_name = ignis_me() or (ignis_me_staff() and member_name = '🤖 AI관리자'));
+create policy c_del on public.ignis_comments for delete to anon, authenticated using (ignis_me_staff() or member_name = ignis_me());
 
 create policy n_read on public.ignis_notifications for select to anon, authenticated using (ignis_me() is not null);
 create policy n_ins on public.ignis_notifications for insert to anon, authenticated with check (ignis_me() is not null);
-create policy n_upd on public.ignis_notifications for update to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);
-create policy n_del on public.ignis_notifications for delete to anon, authenticated using (ignis_me() is not null);
+create policy n_upd on public.ignis_notifications for update to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);  -- 회원은 읽음표시(read_by에 본인 추가)만: 아래 트리거
+create policy n_del on public.ignis_notifications for delete to anon, authenticated using (ignis_me_staff());
 
 -- 페널티·경고: 본인 것 + 운영진 전체 / 쓰기는 운영진(당일취소 자동 경고는 본인 기록 허용)
 create policy p_read on public.ignis_penalties for select to anon, authenticated using (ignis_me_staff() or member_name = ignis_me());
@@ -36,11 +37,41 @@ create policy w_read on public.ignis_warnings for select to anon, authenticated 
 create policy w_ins on public.ignis_warnings for insert to anon, authenticated with check (ignis_me_staff() or (member_name = ignis_me() and category = '당일취소' and actor = '자동기록'));
 create policy w_del on public.ignis_warnings for delete to anon, authenticated using (ignis_me_staff());
 
-create policy b_all on public.ignis_ball_checkouts for all to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);
-create policy vi_all on public.ignis_visits for all to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);
-create policy pr_all on public.ignis_presence for all to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);
-create policy ac_all on public.ignis_attend_cancels for all to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);
-create policy ms_all on public.ignis_match_sessions for all to anon, authenticated using (ignis_me() is not null) with check (ignis_me() is not null);
+-- v231(GPT 점검 반영): 공불출·접속·출석취소·대진은 "읽기는 로그인 회원, 쓰기는 본인 것 또는 운영진"
+create policy b_read on public.ignis_ball_checkouts for select to anon, authenticated using (ignis_me() is not null);
+create policy b_ins on public.ignis_ball_checkouts for insert to anon, authenticated with check (ignis_me_staff() or member_name = ignis_me());
+create policy b_upd on public.ignis_ball_checkouts for update to anon, authenticated using (ignis_me_staff() or member_name = ignis_me()) with check (ignis_me_staff() or member_name = ignis_me());
+create policy b_del on public.ignis_ball_checkouts for delete to anon, authenticated using (ignis_me_staff() or (member_name = ignis_me() and not coalesce(settled,false)));
+create policy vi_read on public.ignis_visits for select to anon, authenticated using (ignis_me() is not null);
+create policy vi_ins on public.ignis_visits for insert to anon, authenticated with check (member_name = ignis_me());
+create policy vi_del on public.ignis_visits for delete to anon, authenticated using (ignis_me_staff());
+create policy pr_read on public.ignis_presence for select to anon, authenticated using (ignis_me() is not null);
+create policy pr_ins on public.ignis_presence for insert to anon, authenticated with check (member_name = ignis_me());
+create policy pr_upd on public.ignis_presence for update to anon, authenticated using (member_name = ignis_me()) with check (member_name = ignis_me());
+create policy pr_del on public.ignis_presence for delete to anon, authenticated using (ignis_me_staff());
+create policy ac_read on public.ignis_attend_cancels for select to anon, authenticated using (ignis_me() is not null);
+create policy ac_ins on public.ignis_attend_cancels for insert to anon, authenticated with check (ignis_me_staff() or member_name = ignis_me());
+create policy ac_del on public.ignis_attend_cancels for delete to anon, authenticated using (ignis_me_staff());
+create policy ms_read on public.ignis_match_sessions for select to anon, authenticated using (ignis_me() is not null);
+create policy ms_ins on public.ignis_match_sessions for insert to anon, authenticated with check (ignis_me_staff() or created_by = ignis_me());
+create policy ms_upd on public.ignis_match_sessions for update to anon, authenticated using (ignis_me_staff() or created_by = ignis_me()) with check (ignis_me_staff() or created_by = ignis_me());
+create policy ms_del on public.ignis_match_sessions for delete to anon, authenticated using (ignis_me_staff() or created_by = ignis_me());
+
+-- 알림: 회원은 내용·시간·전체읽음은 못 바꾸고, read_by에 "본인 이름 추가"만
+create or replace function public.ignis_notif_guard_fn() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare me text := ignis_me();
+begin
+  if ignis_me_staff() then return new; end if;
+  if (new.ts, new.body, new.read, new.meta) is distinct from (old.ts, old.body, old.read, old.meta)
+     or not (new.read_by is not distinct from old.read_by or new.read_by = coalesce(old.read_by,'[]'::jsonb) || to_jsonb(me)) then
+    insert into ignis_sec_audit(member, tbl, action, detail) values (me, 'ignis_notifications', 'update', old.id::text);
+    raise exception 'forbidden_notification_write';
+  end if;
+  return new;
+end $$;
+drop trigger if exists ignis_notif_guard_trg on public.ignis_notifications;
+create trigger ignis_notif_guard_trg before update on public.ignis_notifications for each row execute function public.ignis_notif_guard_fn();
 
 -- ===== 2) 참석(votes): 남의 참석은 정해진 자동 전환만 =====
 create or replace function public.ignis_votes_guard_fn() returns trigger
@@ -59,6 +90,14 @@ begin
        or (o.status = 'attend' and n.status = 'waiting' and n.vote_type in ('regular','consecutive','pong','gender_wait'))
        or (o.status = 'waiting' and n.status = 'absent')
        or (o.status = n.status and o.member_name = n.member_name and o.gender is not distinct from n.gender) then
+      -- v231(GPT 점검 반영): 남의 상태를 바꾸는 자동 전환은 모두 기록 + 1분에 12건 넘으면 차단(악용 방지).
+      if o.status is distinct from n.status then
+        if (select count(*) from ignis_sec_audit where member = me and action = 'auto_move' and at > now() - interval '1 minute') >= 12 then
+          insert into ignis_sec_audit(member, tbl, action, detail) values (me, 'ignis_votes', 'auto_move_rate', coalesce(n.event_id,'') || ' ' || n.member_name);
+          raise exception 'forbidden_vote_rate';
+        end if;
+        insert into ignis_sec_audit(member, tbl, action, detail) values (me, 'ignis_votes', 'auto_move', coalesce(n.event_id,'') || ' ' || n.member_name || ' ' || o.status || '>' || n.status);
+      end if;
       return new;
     end if;
   end if;
