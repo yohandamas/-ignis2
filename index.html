@@ -626,8 +626,14 @@
   /* v232: 운영진 메뉴 줄, 맨 위로·새로고침, 참석자 없는 일정 접기 */
   .admin-tools-row{justify-content:space-between;margin-top:-2px;}
   .admin-tools-label{font-size:calc(11px * var(--font-scale, 1));font-weight:800;color:var(--ink-soft);}
-  .fab-mini-stack{position:fixed;right:16px;bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-direction:column;gap:8px;align-items:flex-end;}
-  .fab-mini{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,.18);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  /* v232: 오른쪽 떠 있는 버튼 = 아이콘만, 배경 투명(글자 없음). 추가는 보라색 플러스 */
+  .fab-mini-stack{position:fixed;right:18px;bottom:calc(132px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-direction:column;gap:6px;align-items:center;}
+  .fab-mini{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+    filter:drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 2px var(--bg)) drop-shadow(0 1px 2px rgba(0,0,0,.35));}
+  .qc-fab.icon-fab{width:52px;height:52px;padding:0;border-radius:50%;background:transparent !important;color:#8A5CC7 !important;box-shadow:none;right:14px;
+    display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 3px var(--bg)) drop-shadow(0 1px 3px rgba(0,0,0,.35));}
+  .qc-fab.icon-fab svg{width:34px;height:34px;}
+  [data-theme="dark"] .qc-fab.icon-fab,[data-theme="xmas"] .qc-fab.icon-fab,[data-theme="yearend"] .qc-fab.icon-fab{color:#B48CF0 !important;}
   .fab-mini:active{transform:scale(.94);}
   .fab-mini.spin{animation:fabspin .8s linear infinite;}
   @keyframes fabspin{to{transform:rotate(360deg)}}
@@ -1130,11 +1136,11 @@
   </div></details>
   <!-- v205→v206: 일정 빠른 추가(1회성) — 일반 일정과 똑같이 올라가고, 특수이벤트는 카드의 "✨ 특수이벤트"로 따로 지정 -->
   <button id="quickSocialFab" class="qc-fab social" style="display:none !important;">🍻 모임</button>
-  <button id="quickCourtFab" class="qc-fab" style="display:none;">➕ 추가</button>
+  <button id="quickCourtFab" class="qc-fab icon-fab" style="display:none;" aria-label="추가" title="추가"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg></button>
   <!-- v232: ➕추가 위에 맨 위로 · 새로고침(최신 변경 확인) -->
   <div class="fab-mini-stack" id="fabMiniStack">
-    <button type="button" class="fab-mini" id="fabRefreshBtn" aria-label="새로고침(최신 변경 확인)" title="새로고침">🔄</button>
-    <button type="button" class="fab-mini" id="fabTopBtn" aria-label="맨 위로" title="맨 위로">⬆</button>
+    <button type="button" class="fab-mini" id="fabRefreshBtn" aria-label="새로고침(최신 변경 확인)" title="새로고침"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
+    <button type="button" class="fab-mini" id="fabTopBtn" aria-label="맨 위로" title="맨 위로"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
   </div>
   <div class="fab-toast" id="fabToast"></div>
   <!-- v224: 유니온 3번 코트 추가(개인 예약 후 일정 올리기) -->
@@ -6719,9 +6725,9 @@ function syncAdminUI(){
   t.classList.toggle('on', on);
   t.textContent = on ? '🔓 관리자 모드 (켜짐)' : '🔒 관리자 모드';
   document.getElementById('addEventForm').style.display = on ? 'block' : 'none';
-  document.getElementById('quickCourtFab').style.display = on ? 'block' : 'none'; // v205: 일정 빠른추가 버튼은 관리자모드에서만
+  document.getElementById('quickCourtFab').style.display = on ? 'flex' : 'none'; // v205: 일정 빠른추가 버튼은 관리자모드에서만
   document.getElementById('quickSocialFab').style.display = 'none'; // v224: ➕ 추가 하나로 합침(코트 일정·유니온 3번·모임)
-  document.getElementById('quickCourtFab').style.display = (on || !!state.myName) ? 'block' : 'none'; // v227: 일반 회원도 유니온 3번 추가 가능
+  document.getElementById('quickCourtFab').style.display = (on || !!state.myName) ? 'flex' : 'none'; // v227: 일반 회원도 유니온 3번 추가 가능
   document.getElementById('addSocialForm').style.display = on ? 'block' : 'none';
   document.getElementById('skinAdminBtn').style.display = on ? 'inline-block' : 'none'; // v209: 스킨은 운영진만
   document.getElementById('rulesAdminBtn').style.display = on ? 'inline-block' : 'none'; // v215
