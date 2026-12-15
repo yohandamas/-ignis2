@@ -84,9 +84,9 @@
   const F=(t,p,m,b=null,e=null)=>({t,p,m,b,e});
   // B scenes have a fixed sleeper at stop 2 and individual, continuous paths.
   const stationColors=[
-    {fur:'#47343a',warm:'#6e4a42',cream:'#fae7c9',trim:'#f2a136',ear:'#dd987f'},
-    {fur:'#c77d48',warm:'#a96340',cream:'#f9e3bd',trim:'#52936a',ear:'#efa785'},
-    {fur:'#55404a',warm:'#785056',cream:'#f8ddd0',trim:'#e4779c',ear:'#d48b90'}
+    {fur:'#3f3330',warm:'#62504b',cream:'#f7dec4',trim:'#ef852b',ear:'#d89083',coat:'#e76f25',shadow:'#af431c',muzzle:'#8c7260',paw:'#342b29',mark:'L'},
+    {fur:'#ebbd85',warm:'#b77b58',cream:'#ffdfb1',trim:'#397f57',ear:'#df9a84',coat:'#2e764f',shadow:'#20583c',muzzle:'#aa7754',paw:'#edbc85',mark:'M'},
+    {fur:'#493b38',warm:'#67524d',cream:'#f9e5ce',trim:'#e4779c',ear:'#d8878c',coat:'#f7e6ca',shadow:'#cdb299',muzzle:'#8a6b60',paw:'#392c2c',mark:'S'}
   ];
   const svgNS='http://www.w3.org/2000/svg';
   function makeStationDog(i){
@@ -99,24 +99,29 @@
       '<path d="M22 29q1-14 15-14t16 13q-17-5-31 1Z" fill="'+c.trim+'"/><path d="M24 28q18-6 29 1l3 4q-20-6-32-1Z" fill="#76ae7e"/><path d="M34 26v-6l3 4 3-4v6" fill="none" stroke="#fbf1da" stroke-width="1.35"/>':
       '<path d="M35 20q-10-9-16-5-3 2 0 9 7 5 16-1m5-3q10-9 16-5 3 2 0 9-7 5-16-1" fill="'+c.trim+'"/><circle cx="38" cy="21" r="4.3" fill="#ffa9bb"/>';
     svg.innerHTML='<g stroke="#422e32" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">'+
-      '<g data-tail><path d="M37 44q-6-3-15-12-5-5-7 0-1 4 7 10l12 7" fill="'+c.fur+'"/><path d="M15 33l5 1" stroke="'+c.cream+'"/></g>'+
+      '<g data-tail><path d="M31 47q-6-11-10-5-3 4 2 8l8 2" fill="'+c.fur+'"/><path d="M22 43l3 1" stroke="'+c.cream+'"/></g>'+
       '<g data-body>'+
-      '<ellipse cx="38" cy="49" rx="15" ry="9" fill="'+c.fur+'"/>'+
-      '<path d="M29 45q9-6 18 0l-2 9H32Z" fill="'+c.cream+'" stroke="none"/>'+
-      '<path d="M28 43q9 5 20 0l-1 6q-11 4-19-1Z" fill="'+c.trim+'"/>'+
-      '<path d="M34 51q3 3 6 0" fill="none" stroke="#9e754f" stroke-width=".7"/><g data-pouch opacity="0"><path d="M42 45h12v9q-6 5-12 0Z" fill="#996148"/><path d="M42 46h12v3H42Z" fill="#cb8d59"/><circle cx="48" cy="49" r="1" fill="#f5da91"/></g></g>'+
+      '<path d="M21 50q3-11 17-11t17 11q3 9-7 10H28q-10-1-7-10Z" fill="'+c.coat+'"/>'+
+      '<path d="M23 47q7 5 15 4 8 1 15-4l-2 6q-13 5-26 0Z" fill="'+c.shadow+'" stroke="none"/>'+
+      '<path d="M23 43q6 5 15 5t15-5l-2 5q-12 6-26 0Z" fill="'+c.coat+'"/>'+
+      '<circle cx="38" cy="53" r="4.1" fill="'+(i===2?'#306347':'#fff1d4')+'" stroke="none"/><text x="38" y="55.1" text-anchor="middle" fill="'+(i===2?'#fff3dc':c.shadow)+'" stroke="none" font-size="5.8" font-weight="800" font-family="system-ui,sans-serif">'+c.mark+'</text><g data-pouch opacity="0"><path d="M42 45h12v9q-6 5-12 0Z" fill="#996148"/><path d="M42 46h12v3H42Z" fill="#cb8d59"/><circle cx="48" cy="49" r="1" fill="#f5da91"/></g></g>'+
       '<g data-feet>'+
-      '<ellipse cx="51" cy="56" rx="5" ry="3.5" fill="'+c.cream+'"/><ellipse cx="26" cy="56" rx="5" ry="3.5" fill="'+c.cream+'"/>'+
-      '<ellipse cx="44" cy="60" rx="5.4" ry="3.6" fill="'+c.cream+'"/><ellipse cx="32" cy="60" rx="5.4" ry="3.6" fill="'+c.cream+'"/></g>'+
+      '<ellipse cx="51" cy="56" rx="5" ry="3.5" fill="'+c.paw+'"/><ellipse cx="26" cy="56" rx="5" ry="3.5" fill="'+c.paw+'"/>'+
+      '<ellipse cx="44" cy="60" rx="5.4" ry="3.6" fill="'+c.paw+'"/><ellipse cx="32" cy="60" rx="5.4" ry="3.6" fill="'+c.paw+'"/></g>'+
       '<g data-head>'+
-      '<path d="M26 29q-6-21-13-20-6 3-3 19l9 11m30-10q6-21 13-20 6 3 3 19l-9 11" fill="'+c.fur+'"/>'+
-      '<path d="M18 31q-5-10-3-17 5 2 8 14m34 3q5-10 3-17-5 2-8 14" fill="'+c.ear+'" stroke="none"/>'+
-      '<path d="M18 34q1-13 20-13t20 13q1 13-20 14T18 34Z" fill="'+c.fur+'"/>'+
-      '<path d="M20 35q5 5 14 4h8q9 1 14-4-1 11-18 11T20 35Z" fill="'+c.cream+'" stroke="none"/>'+
+      '<path d="M18 33q-5-5-5-10c-1-7 3-10 7-9 5 1 8 5 9 11l-3 8m24 0-3-8c1-6 4-10 9-11 4-1 8 2 7 9q0 5-5 10" fill="'+c.fur+'"/>'+
+      '<path d="M18 27c-3-3-3-8 0-10 2-1 6 2 7 7l-2 4m35 0-5-1 1-4c1-4 4-7 6-6 3 2 3 7 0 10" fill="'+c.ear+'" stroke="none"/>'+
+      '<path d="M14 37q-1-9 8-14 6-4 16-3 10-1 16 3 9 5 8 14 0 10-15 13H29Q14 47 14 37Z" fill="'+c.fur+'"/>'+
+      '<path d="M18 37q0 6 5 8 7 4 15 3 9 1 15-3 5-3 5-8-3 4-9 4H27q-6 0-9-4Z" fill="'+c.warm+'" stroke="none"/>'+
+      '<path d="M34 30q2-3 4-3m0 0q2 0 4 3m-8 2q4-3 8 0" fill="none" stroke="'+c.warm+'" stroke-width="1.2"/>'+
       accessory+
-      '<g data-face><ellipse cx="30" cy="34" rx="2.2" ry="3.5" fill="#382429" stroke="none"/><ellipse cx="46" cy="34" rx="2.2" ry="3.5" fill="#382429" stroke="none"/>'+
-      '<circle cx="29.5" cy="33" r=".7" fill="#fff4df" stroke="none"/><circle cx="45.5" cy="33" r=".7" fill="#fff4df" stroke="none"/>'+
-      '<path d="M34 38q4-3 8 0-2 3-4 3t-4-3Z" fill="#533638"/><path d="M34 43q4 2 8 0" data-mouth fill="none" stroke-width="1.1"/><path data-brows d="M26 28q4-3 8-1m8 0q4-2 8 1" fill="none" opacity="0"/></g>'+
+      '<g data-face>'+
+      '<ellipse cx="27" cy="34.4" rx="3.75" ry="3.95" fill="#2d2220" stroke="none"/><ellipse cx="49" cy="34.4" rx="3.75" ry="3.95" fill="#2d2220" stroke="none"/>'+
+      '<circle cx="25.8" cy="33.3" r="1.13" fill="#fff3e3" stroke="none"/><circle cx="47.8" cy="33.3" r="1.13" fill="#fff3e3" stroke="none"/>'+
+      '<path d="M38 36c-4-3-10-1-12 4-1 4 3 5 7 4l5-1 5 1c4 1 8 0 7-4-2-5-8-7-12-4Z" fill="'+c.muzzle+'" stroke="#604942" stroke-width=".85"/>'+
+      '<path d="M34 37q4-2 8 0 1 2-1 3l-3 1-3-1q-2-1-1-3Z" fill="#362923" stroke="none"/>'+
+      '<path d="M38 40v2m-6-1h.1m13 0h.1m-15 1h.1m17 0h.1" stroke="#5c493e" stroke-width=".85"/>'+
+      '<path d="M34 43q4 2 8 0" data-mouth fill="none" stroke-width="1.1"/><path data-brows d="M23 29q4-4 9-2m12 0q5-2 9 2" fill="none" opacity="0"/></g>'+
       '</g></g>';
     svg.addEventListener('click',()=>dogs[i].click());
     stage.append(svg);
@@ -218,7 +223,7 @@
       rig.svg.style.width=width2+'px';
       rig.svg.style.transform=`translate3d(${x-width2/2}px,${-(i===1?4:2)-q.lift}px,0)`;
       rig.svg.style.zIndex=String(5+i);
-      const dx=q.turn*8, bx=q.bodyTurn*5, breath=q.moving?0:Math.sin(ms*.002+i)*.56;
+      const dx=q.turn*6.4, bx=q.bodyTurn*5, breath=q.moving?0:Math.sin(ms*.002+i)*.56;
       const close=i<2&&time>10400&&time<11700?Math.sin(clamp((time-10400)/1300)*Math.PI)*1.65:0;
       const jaw=q.c*Math.max(0,Math.sin(ms*.016))*2.2;
       rig.head.setAttribute('transform',`translate(${dx*.60+q.s*4+close*(i===0?-1:1)} ${breath+q.s*6.5-jaw*.23-(idea?1.7:0)}) rotate(${q.turn*4+q.s*12} 38 32)`);

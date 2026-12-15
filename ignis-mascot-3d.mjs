@@ -11,7 +11,7 @@ window.createIgnisMascot3D=function(canvas,onFailure){
   const hemi=new T.HemisphereLight(0xfff4e4,0x8b92ad,2),sun=new T.DirectionalLight(0xffe1b6,2.2),rim=new T.DirectionalLight(0xc1d4ff,.8);
   sun.position.set(-4,7,5);rim.position.set(3,2,-4);scene.add(hemi,sun,rim);
   const round=new T.SphereGeometry(1,18,12),rod=new T.CapsuleGeometry(1,1,5,10);
-  const colors=[{base:0x363141, muzzle:0xffebc9,accent:0xf69637,ear:0xbb777a},{base:0xcc8340,muzzle:0xffeac0,accent:0x429360,ear:0xe79b90},{base:0x443847,muzzle:0xffe6d6,accent:0xeb6091,ear:0xcc818f}];
+  const colors=[{base:0x363141, muzzle:0xffebc9,accent:0xf69637,ear:0xbb777a,mz:0x90746a},{base:0xcc8340,muzzle:0xffeac0,accent:0x429360,ear:0xe79b90,mz:0xa6795b},{base:0x443847,muzzle:0xffe6d6,accent:0xeb6091,ear:0xcc818f,mz:0x876b64}];
   const cream=0xffeacb,black=0x33252d;
   const palette=new Map();
   function material(color){if(!palette.has(color))palette.set(color,new T.MeshStandardMaterial({color,roughness:.66}));return palette.get(color);}
@@ -24,13 +24,15 @@ window.createIgnisMascot3D=function(canvas,onFailure){
     shape(body,0,.59,-.13,.43,.34,.61,c.base);
     shape(body,0,.63,.40,.27,.31,.23,c.muzzle);
     const head=pivot(body,0,.83,.32);
-    shape(head,0,.33,.06,.40,.39,.37,c.base);
-    const ears=[-1,1].map(sign=>{const e=pivot(head,sign*.255,.575,.04);e.rotation.z=-sign*.22;shape(e,0,.17,0,.116,.248,.115,c.base);shape(e,0,.19,.084,.067,.170,.042,c.ear);return e;});
-    shape(head,-.12,.193,.319,.173,.114,.135,c.muzzle);shape(head,.12,.193,.319,.173,.114,.135,c.muzzle);
-    shape(head,0,.238,.438,.082,.051,.052,black);
+    shape(head,0,.325,.075,.465,.345,.366,c.base);
+    shape(head,-.24,.25,.204,.215,.205,.20,c.base);shape(head,.24,.25,.204,.215,.205,.20,c.base);
+    const ears=[-1,1].map(sign=>{const e=pivot(head,sign*.292,.53,.075);e.rotation.z=-sign*.17;shape(e,0,.09,0,.119,.159,.104,c.base);shape(e,0,.10,.078,.072,.105,.037,c.ear);return e;});
+    shape(head,-.112,.209,.347,.158,.087,.075,c.mz);shape(head,.112,.209,.347,.158,.087,.075,c.mz);
+    shape(head,0,.235,.415,.080,.046,.044,black);
     shape(head,0,.129,.405,.075,.041,.033,black);
-    const eyes=[-1,1].map(s=>{const e=pivot(head,s*.174,.355,.365);shape(e,0,0,0,.051,.077,.039,black);shape(e,-.012,.025,.032,.013,.018,.012,0xfff5ee);return e;});
-    shape(body,0,.745,.45,.284,.066,.204,c.accent);
+    const eyes=[-1,1].map(s=>{const e=pivot(head,s*.191,.345,.384);shape(e,0,0,0,.064,.067,.039,black);shape(e,-.012,.025,.032,.013,.018,.012,0xfff5ee);return e;});
+    shape(body,0,.645,.31,.325,.195,.251,i===2?0xf6e6cf:c.accent);
+    shape(body,0,.745,.45,.284,.066,.204,i===2?0xe9d2b1:c.accent);
     shape(body,0,.685,.635,.065,.082,.044,i===2?0xffe7f4:0xffdc7e);
     if(i===0){
       const goggles=pivot(head,0,.49,.302);
