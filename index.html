@@ -844,6 +844,12 @@
   #ignisMascotStrip.is-off{height:32px;}
   #ignisMascotStage{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;background:transparent;}
   #ignisMascotStage[hidden]{display:none;}
+  .bottom-nav:has(> #ignisMascotStrip.has-stations:not(.is-off)){--ignis-play-height:99px;}
+  #ignisMascotStrip.has-stations:not(.is-off){height:99px;}
+  #ignisMascotStage .ignis-station-dog{position:absolute;left:0;bottom:0;height:49px;overflow:visible;pointer-events:auto;cursor:pointer;will-change:transform;}
+  #ignisMascotStage .ignis-station-dog[hidden],.ignis-station-marker[hidden]{display:none;}
+  .ignis-station-marker{position:absolute;bottom:0;z-index:1;transform:translateX(-50%);font-size:9px;color:var(--ink);opacity:.33;pointer-events:none;}
+
   #ignisMascot3dCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;}
   #ignisMascot3dCanvas[hidden]{display:none;}
   #ignisMascotStage.is-3d .ignis-dog,#ignisMascotStage.is-3d .ignis-shadow,#ignisMascotStage.is-3d .ignis-play-ball{opacity:0;}
@@ -10091,7 +10097,8 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
   }
   modeButton.addEventListener('click',()=>selectPreset(preset==='walk'?'comfort':'walk'));
   function selectPreset(value){
-    preset=value;currentScene=null;sceneIndex=0;start=0;firstFrame=null;
+    if(value!==preset){stationElapsed=0;stationLast=null;}
+    preset=value;currentScene=null;sceneIndex=0;start=0;firstFrame=null;showStation(preset==='comfort');measure();
     changeMode(preset==='walk');
     for(const option of document.querySelectorAll('[data-ignis-preset]'))option.setAttribute('aria-pressed',String(option.dataset.ignisPreset===preset));
     const note=document.getElementById('presetNote');if(note)note.textContent=preset==='walk'?'천천히 산책하고, 공 앞에서 멈췄다가 따라가요.':'한 마리가 옆으로 누워 쉬고, 두 마리가 느리게 다가와 기대요.';
@@ -10110,6 +10117,121 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
   const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n)), lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t), out=t=>1-(1-t)**2;
   // A frame defines the three independent dogs, tennis ball, and a small visual reaction.
   const F=(t,p,m,b=null,e=null)=>({t,p,m,b,e});
+  // B scenes have a fixed sleeper at stop 2 and individual, continuous paths.
+  const stationColors=[
+    {fur:'#47343a',warm:'#6e4a42',cream:'#fae7c9',trim:'#f2a136',ear:'#dd987f'},
+    {fur:'#c77d48',warm:'#a96340',cream:'#f9e3bd',trim:'#52936a',ear:'#efa785'},
+    {fur:'#55404a',warm:'#785056',cream:'#f8ddd0',trim:'#e4779c',ear:'#d48b90'}
+  ];
+  const svgNS='http://www.w3.org/2000/svg';
+  function makeStationDog(i){
+    const c=stationColors[i], svg=document.createElementNS(svgNS,'svg');
+    svg.setAttribute('viewBox','0 0 76 68');
+    svg.setAttribute('class','ignis-station-dog');
+    svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('hidden','');
+    const accessory=i===1?
+      '<path d="M22 29q1-14 15-14t16 13q-17-5-31 1Z" fill="'+c.trim+'"/><path d="M24 28q18-6 29 1l3 4q-20-6-32-1Z" fill="#76ae7e"/><path d="M34 26v-6l3 4 3-4v6" fill="none" stroke="#fbf1da" stroke-width="1.35"/>':
+      '<path d="M35 20q-10-9-16-5-3 2 0 9 7 5 16-1m5-3q10-9 16-5 3 2 0 9-7 5-16-1" fill="'+c.trim+'"/><circle cx="38" cy="21" r="4.3" fill="#ffa9bb"/>';
+    svg.innerHTML='<g stroke="#422e32" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">'+
+      '<g data-tail><path d="M37 44q-6-3-15-12-5-5-7 0-1 4 7 10l12 7" fill="'+c.fur+'"/><path d="M15 33l5 1" stroke="'+c.cream+'"/></g>'+
+      '<g data-body>'+
+      '<ellipse cx="38" cy="49" rx="15" ry="9" fill="'+c.fur+'"/>'+
+      '<path d="M29 45q9-6 18 0l-2 9H32Z" fill="'+c.cream+'" stroke="none"/>'+
+      '<path d="M28 43q9 5 20 0l-1 6q-11 4-19-1Z" fill="'+c.trim+'"/>'+
+      '<path d="M34 51q3 3 6 0" fill="none" stroke="#9e754f" stroke-width=".7"/></g>'+
+      '<g data-feet>'+
+      '<ellipse cx="51" cy="56" rx="5" ry="3.5" fill="'+c.cream+'"/><ellipse cx="26" cy="56" rx="5" ry="3.5" fill="'+c.cream+'"/>'+
+      '<ellipse cx="44" cy="60" rx="5.4" ry="3.6" fill="'+c.cream+'"/><ellipse cx="32" cy="60" rx="5.4" ry="3.6" fill="'+c.cream+'"/></g>'+
+      '<g data-head>'+
+      '<path d="M26 29q-6-21-13-20-6 3-3 19l9 11m30-10q6-21 13-20 6 3 3 19l-9 11" fill="'+c.fur+'"/>'+
+      '<path d="M18 31q-5-10-3-17 5 2 8 14m34 3q5-10 3-17-5 2-8 14" fill="'+c.ear+'" stroke="none"/>'+
+      '<path d="M18 34q1-13 20-13t20 13q1 13-20 14T18 34Z" fill="'+c.fur+'"/>'+
+      '<path d="M20 35q5 5 14 4h8q9 1 14-4-1 11-18 11T20 35Z" fill="'+c.cream+'" stroke="none"/>'+
+      accessory+
+      '<g data-face><ellipse cx="30" cy="34" rx="2.2" ry="3.5" fill="#382429" stroke="none"/><ellipse cx="46" cy="34" rx="2.2" ry="3.5" fill="#382429" stroke="none"/>'+
+      '<circle cx="29.5" cy="33" r=".7" fill="#fff4df" stroke="none"/><circle cx="45.5" cy="33" r=".7" fill="#fff4df" stroke="none"/>'+
+      '<path d="M34 38q4-3 8 0-2 3-4 3t-4-3Z" fill="#533638"/><path d="M34 43q4 2 8 0" fill="none" stroke-width="1.1"/></g>'+
+      '</g></g>';
+    svg.addEventListener('click',()=>dogs[i].click());
+    stage.append(svg);
+    return {svg,body:svg.querySelector('[data-body]'),head:svg.querySelector('[data-head]'),face:svg.querySelector('[data-face]'),tail:svg.querySelector('[data-tail]'),feet:[...svg.querySelector('[data-feet]').children]};
+  }
+  const stationDogs=[null,makeStationDog(1),makeStationDog(2)];
+  const stationStops=[.15,.50,.85];
+  const stationDots=document.body.hasAttribute('data-motion-review')?stationStops.map((fraction,i)=>{
+    const el=document.createElement('span');
+    el.className='ignis-station-marker';el.style.left=fraction*100+'%';el.textContent=String(i+1);el.hidden=true;stage.append(el);return el;
+  }):[];
+  let stationElapsed=0,stationLast=null;
+  function showStation(flag){stage.classList.toggle('is-stations',flag);strip.classList.toggle('has-stations',flag);for(const el of stationDots)el.hidden=!flag;
+    if(!flag)for(const a of stationDogs)if(a)a.svg.setAttribute('hidden','');
+    if(!flag)for(const d of dogs)d.style.removeProperty('z-index');
+  }
+  function stationStep(ms){
+    if(stationLast!==null)stationElapsed+=Math.max(0,ms-stationLast);
+    stationLast=ms;
+    const w=stage.clientWidth;
+    if(!w)return;
+    const width=Math.min(58,Math.max(48,w*.16)), travel=w*.7;
+    const each=Math.max(3800,Math.round(travel/.084)), lead=520, dwell=1800, arrive=each+lead;
+    const duration=2400+(arrive*4)+(dwell*5);
+    let time=stationElapsed%duration;
+    const legs=[
+      [1,0,2,2400],[1,2,0,2400+arrive+dwell],
+      [2,2,0,2400+2*(arrive+dwell)],[2,0,2,2400+3*(arrive+dwell)]
+    ];
+    const poses=[{x:w*.50,base:2,air:0,neck:.18,torso:0,station:2,hopping:false},
+      {x:w*.15,base:2,air:0,neck:.36,torso:.10,station:1,hopping:false},
+      {x:w*.85,base:2,air:0,neck:-.36,torso:-.1,station:3,hopping:false}];
+    for(const [who,from,to,begins] of legs){
+      if(time<begins)continue;
+      const p=poses[who], dir=Math.sign(to-from), start=w*stationStops[from], end=w*stationStops[to]+(to===(who===1?2:0)?-dir*Math.min(27,travel*.09):0);
+      const u=clamp((time-begins-lead)/each), signal=clamp((time-begins)/lead);
+      const path=smooth(u), x=lerp(start,end,path), gap=Math.abs(x-w*.5), halfSpan=Math.min(56,w*.15), obstacle=u>0&&u<1&&gap<halfSpan;
+      const small= Math.pow(Math.sin(path*Math.PI*Math.max(3,Math.round(travel/59))),2)*8*Math.sin(u*Math.PI)**.18;
+      const high=obstacle?Math.pow(Math.cos(gap/halfSpan*Math.PI/2),1.38)*43:0;
+      const lean=dir*(obstacle?.19:.10)*Math.sin(Math.PI*u);
+      // Reaching the opposite stop reserves a spot beside the other dog.
+      // The return leg starts at that exact position rather than snapping.
+      const incoming=from===(who===1?2:0)?dir*Math.min(27,travel*.09):0;
+      p.x=x+incoming*(1-path);p.base=who===1?4:2;p.air=Math.max(small,high);
+      p.neck=lerp(p.neck,dir*.95,smooth(signal));p.torso=lerp(p.torso,dir*.7,smooth(clamp((time-begins-230)/525)))+lean;
+      p.station=u<=0?from+1:u>=1?to+1:0;p.hopping=u>0&&u<1;
+      p.obstacle=obstacle;p.foot=Math.sin(path*Math.PI*2*Math.max(3,Math.round(travel/59)));
+      if(u===1&&time-begins>arrive+200){const calm=smooth(clamp((time-begins-arrive-200)/690));p.neck=lerp(p.neck,(to===0?.34:-.34),calm);p.torso*=1-.72*calm;}
+    }
+    stage.dataset.scene='B · 세 정거장';
+    stage.dataset.stationJump=poses.some(p=>p.obstacle&&p.air>18)?'over':'ground';
+    ball.hidden=true;fx.hidden=true;
+    dogs.forEach((d,i)=>{
+      const p=poses[i], x=p.x, y=p.base, absent=hidden.has(d), a=stationDogs[i];
+      d.dataset.station=String(p.station);
+      d.dataset.stationX=x.toFixed(1);
+      shadows[i].hidden=absent;
+      shadows[i].style.transform=`translate3d(${x-13}px,${-y+1}px,0) scale(${Math.max(.46,1-p.air*.012)})`;
+      if(!a){
+        d.hidden=absent;
+        if(d.dataset.pose!=='sleep'){d.src=assets[names[i]].sleep;d.dataset.pose='sleep';}
+        d.style.width=width+'px';d.style.height='42px';d.style.zIndex='3';
+        d.style.transform=`translate3d(${x-width/2}px,${-2}px,0)`;
+        return;
+      }
+      d.hidden=true;
+      if(absent){a.svg.setAttribute('hidden','');return;} a.svg.removeAttribute('hidden');
+      const dx=p.neck*8.0, bx=p.torso*5.9, resting=p.hopping?0:Math.sin(ms*.002+i)*.7;
+      const settle=p.hopping?.99:1+Math.sin(ms*.002+i)*.011;
+      a.svg.style.width=width+'px';
+      a.svg.style.transform=`translate3d(${x-width/2}px,${-y-p.air}px,0)`;
+      a.svg.style.zIndex=String(p.obstacle?10:5+i);
+      a.head.setAttribute('transform',`translate(${dx*.60} ${resting}) rotate(${p.neck*4.4} 38 32)`);
+      a.face.setAttribute('transform',`translate(${dx*.64} 0)`);
+      a.body.setAttribute('transform',`translate(${bx*.78} 0) translate(38 56) scale(${settle} 1) translate(-38 -56)`);
+      a.tail.setAttribute('transform',`translate(${-bx*.6} 0) rotate(${p.torso*28+Math.sin(ms*.004+i)*(p.hopping?7:3)} 32 46)`);
+      a.feet.forEach((foot,j)=>foot.setAttribute('transform',`translate(${bx*.32+(p.hopping?(j%2?1:-1)*p.foot*2:0)} ${p.hopping?-(Math.abs(p.foot)*(j<2?2:1)):0})`));
+    });
+  }
+
   const scenes=[
     // Fetch: one leads, the others follow across the entire strip; return with the ball.
     {name:'공 줍고 따라가기',frames:[F(0,[.38,.22,.07],['idle','idle','idle'],[.44,0]),F(1000,[.38,.22,.07],['crouch','idle','idle'],[.93,12]),F(2700,[.98,.72,.48],['run','run','run'],[.98,0]),F(3700,[.98,.73,.48],['happy','idle','idle'],[.98,16],['✦',.98]),F(5700,[.02,.27,.53],['run','run','run'],[.02,15]),F(6900,[.12,.40,.68],['happy','happy','happy'],[.17,0],['♥',.4])]},
@@ -10135,6 +10257,8 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
   function poseFor(m,ms,i){return m==='run'?(Math.floor((ms+i*42)/155)%2?'idle':'crouch'):m;}
   function draw(ms){
     if(!running)return;
+    if(preset==='comfort'){stationStep(ms);raf=requestAnimationFrame(draw);return;}
+
     const dt=firstFrame===null?16:Math.min(40,ms-firstFrame);firstFrame=ms;
     if(!start)start=ms;
     if(!currentScene)currentScene=makeScene(sceneIndex,previous);
@@ -10185,9 +10309,10 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     raf=requestAnimationFrame(draw);
   }
   function sync(){
+    showStation(preset==='comfort');
     const active=enabled&&(!reduced.matches||optIn), play=active&&!document.hidden&&!backdrop.classList.contains('show')&&!root.classList.contains('gate-locked')&&nav.getBoundingClientRect().height>0;
     strip.classList.toggle('is-off',!active);strip.classList.toggle('motion-opt-in',optIn);btn.setAttribute('aria-pressed',String(active));btn.children[0].classList.toggle('active',active);btn.children[1].classList.toggle('active',!active);stage.hidden=!play;
-    if(play&&!running){firstFrame=null;running=true;start=0;currentScene=null;raf=requestAnimationFrame(draw);}else if(!play&&running){running=false;cancelAnimationFrame(raf);start=0;currentScene=null;}
+    if(play&&!running){firstFrame=null;running=true;start=0;currentScene=null;raf=requestAnimationFrame(draw);}else if(!play&&running){running=false;cancelAnimationFrame(raf);start=0;currentScene=null;stationLast=null;}
     measure();
   }
   btn.addEventListener('click',()=>{enabled=!(enabled&&(!reduced.matches||optIn));optIn=enabled;try{localStorage.setItem('ignis-mascot-motion-v235',enabled?'on':'off')}catch(e){}if(enabled)hidden.clear();sync();});
