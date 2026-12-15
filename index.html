@@ -871,7 +871,7 @@
   <div class="theme-toggle-row">
     <button id="refreshBtn" class="theme-btn" title="새로고침">🔄</button>
     <div class="theme-toggle-right">
-      <span id="buildVersionTop" class="build-version-top">v.234</span>
+      <span id="buildVersionTop" class="build-version-top">v.235</span>
       <button id="changePinBtn" class="theme-btn" style="display:none;">🔑 비번변경</button>
       <button id="fontSizeBtn" class="theme-btn">🔤 글자크기</button>
       <button id="themeLightBtn" class="theme-btn">☀️ 라이트</button>
@@ -6909,7 +6909,10 @@ function renderMonthlyMemberStats(period){
     `<button data-stats-period="${p}" style="flex:1;border:1px solid ${p===period?'var(--brand)':'var(--line)'};background:${p===period?'var(--brand-soft)':'var(--panel)'};color:${p===period?'var(--brand-dark)':'var(--ink)'};border-radius:8px;padding:6px;font-size:calc(11px * var(--font-scale, 1));font-weight:700;cursor:pointer;">${p}</button>`
   ).join('');
 
-  const rows = entries.map(([name, s]) => {
+  const activeEntries = entries.filter(([, s]) => totalOf(s) > 0);
+  const zeroEntries = entries.filter(([, s]) => totalOf(s) === 0);
+  const zeroWasOpen = body.querySelector('#zeroAttendanceDetails')?.open || false;
+  const renderRows = (list) => list.map(([name, s]) => {
     const c = s.categories;
     return `<tr>
       <td style="text-align:left;padding:4px 6px;">${escapeHtml(name)}</td>
@@ -6927,10 +6930,11 @@ function renderMonthlyMemberStats(period){
     </tr>`;
   }).join('');
 
-  const top20to22 = [...entries].sort((a,b) => b[1].categories['20-22시'] - a[1].categories['20-22시']).slice(0,5)
+  const rows = renderRows(activeEntries);
+  const top20to22 = activeEntries.filter(([,s]) => s.categories['20-22시'] > 0).sort((a,b) => b[1].categories['20-22시'] - a[1].categories['20-22시']).slice(0,5)
     .map(([n,s]) => `${escapeHtml(n)}(${s.categories['20-22시']}회)`).join(', ');
   const consecutiveTotal = (s) => s.sameDayDouble + s.streaks[2] + s.streaks[3] + s.streaks[4] + s.streaks['5+'];
-  const topConsecutive = [...entries].sort((a,b) => consecutiveTotal(b[1]) - consecutiveTotal(a[1])).slice(0,5)
+  const topConsecutive = activeEntries.filter(([,s]) => consecutiveTotal(s) > 0).sort((a,b) => consecutiveTotal(b[1]) - consecutiveTotal(a[1])).slice(0,5)
     .map(([n,s]) => `${escapeHtml(n)}(${consecutiveTotal(s)}회)`).join(', ');
 
   const rankReport = computeMemberRankingReport(start, end);
@@ -6941,21 +6945,27 @@ function renderMonthlyMemberStats(period){
     <div class="manual-divider" style="margin-top:14px;">🏅 회원별 참석 랭킹 (${hasAdminPower() ? '상위·하위 10명' : '상위 10명'}, 남녀 각각)</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
       <div style="background:var(--brand-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
-        <b>🚹 남자 상위 10명</b><br>${rankList(rankReport.maleTop10, '데이터 없음')}
+        <b>🚹 남자 상위 10명</b><br>${rankList(rankReport.maleTop10.filter(r=>r.count>0), '데이터 없음')}
       </div>
       <div style="background:var(--rose-soft, #fde8ef);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
-        <b>🚺 여자 상위 10명</b><br>${rankList(rankReport.femaleTop10, '데이터 없음')}
+        <b>🚺 여자 상위 10명</b><br>${rankList(rankReport.femaleTop10.filter(r=>r.count>0), '데이터 없음')}
       </div>
       ${hasAdminPower() ? `<div style="background:var(--danger-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
-        <b>🚹 남자 하위 10명</b><br>${rankList(rankReport.maleBottom10, '데이터 없음')}
+        <b>🚹 남자 하위 10명</b><br>${rankList(rankReport.allMale.filter(r=>r.count>0).slice(-10).reverse(), '데이터 없음')}
       </div>` : ''}
       ${hasAdminPower() ? `<div style="background:var(--danger-soft);border-radius:8px;padding:8px 10px;font-size:calc(11px * var(--font-scale, 1));">
-        <b>🚺 여자 하위 10명</b><br>${rankList(rankReport.femaleBottom10, '데이터 없음')}
+        <b>🚺 여자 하위 10명</b><br>${rankList(rankReport.allFemale.filter(r=>r.count>0).slice(-10).reverse(), '데이터 없음')}
       </div>` : ''}
     </div>
     ${hasAdminPower() ? `<button id="memberRankCsvBtn" style="width:100%;background:var(--brand);color:#fff;border:none;border-radius:8px;padding:8px;font-weight:700;cursor:pointer;">⬇️ 참석랭킹 CSV로 다운로드 (엑셀에서 열기)</button>` : ''}
   `;
 
+  // v235: 기록이 전혀 없는 회원도 0회 목록에 포함하되, 집계 및 CSV 원본은 그대로 유지
+  const seen = new Set(entries.map(([name])=>name));
+  const noRecordEntries = [...rankReport.allMale,...rankReport.allFemale].filter(r=>r.count===0 && !seen.has(r.name)).map(r=>[r.name,{categories:{'새벽코트':0,'18-20시':0,'20-22시':0,'토요일':0,'일요일':0},sameDayDouble:0,streaks:{2:0,3:0,4:0,'5+':0},waitingNotPromoted:0}]);
+  const allZeroEntries = [...zeroEntries,...noRecordEntries].sort((a,b)=>a[0].localeCompare(b[0],'ko'));
+  const zeroTableRows = renderRows(allZeroEntries);
+  const tableHead = `<thead><tr style="border-bottom:1px solid var(--line);font-weight:700;"><th style="text-align:left;padding:4px 6px;">이름</th><th>새벽</th><th>18-20</th><th>20-22</th><th>토</th><th>일</th><th>합계</th><th>1일2회</th><th>2일연속</th><th>3일연속</th><th>4일+</th><th>대기미승급</th></tr></thead>`;
   body.innerHTML = `
     <div style="display:flex;gap:6px;margin-bottom:10px;">${periodBtns}</div>
     <div style="font-size:calc(11px * var(--font-scale, 1));color:var(--ink-faint);margin-bottom:8px;">${localIso(start)} ~ ${localIso(end)}</div>
@@ -6964,16 +6974,17 @@ function renderMonthlyMemberStats(period){
       🔁 <b>연속참석(당일2회+연속일수) TOP5</b>: ${topConsecutive || '데이터 없음'}
     </div>
     ${rankingHtml}
-    <div class="manual-divider" style="margin-top:14px;">📋 회원별 상세 (기간내 전체)</div>
+    <div class="manual-divider" style="margin-top:14px;">📋 회원별 상세 (1회 이상 · ${activeEntries.length}명)</div>
     <div style="overflow-x:auto;">
       <table style="width:100%;border-collapse:collapse;font-size:calc(10px * var(--font-scale, 1));text-align:center;">
         <thead><tr style="border-bottom:1px solid var(--line);font-weight:700;">
           <th style="text-align:left;padding:4px 6px;">이름</th><th>새벽</th><th>18-20</th><th>20-22</th><th>토</th><th>일</th><th>합계</th>
           <th>1일2회</th><th>2일연속</th><th>3일연속</th><th>4일+</th><th>대기미승급</th>
         </tr></thead>
-        <tbody>${rows || '<tr><td colspan="12">데이터 없음</td></tr>'}</tbody>
+        <tbody>${rows || '<tr><td colspan="12">선택 기간에 참석 기록이 없어요.</td></tr>'}</tbody>
       </table>
     </div>
+    ${allZeroEntries.length ? `<details id="zeroAttendanceDetails" ${zeroWasOpen?'open':''} style="margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px;"><summary style="font-weight:700;cursor:pointer;color:var(--ink-soft);">참석 0회 회원 (${allZeroEntries.length}명) · 펼쳐보기</summary><div style="overflow-x:auto;margin-top:8px;"><table style="width:100%;border-collapse:collapse;font-size:calc(10px * var(--font-scale, 1));text-align:center;">${tableHead}<tbody>${zeroTableRows}</tbody></table></div></details>` : ''}
   `;
   const rankCsvBtn = document.getElementById('memberRankCsvBtn');
   if(rankCsvBtn) rankCsvBtn.onclick = () => downloadMemberRankingCsv(rankReport, period);
