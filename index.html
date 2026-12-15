@@ -844,6 +844,13 @@
   #ignisMascotStrip.is-off{height:32px;}
   #ignisMascotStage{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;background:transparent;}
   #ignisMascotStage[hidden]{display:none;}
+  #ignisMascot3dCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;}
+  #ignisMascot3dCanvas[hidden]{display:none;}
+  #ignisMascotStage.is-3d .ignis-dog,#ignisMascotStage.is-3d .ignis-shadow,#ignisMascotStage.is-3d .ignis-play-ball{opacity:0;}
+  #ignisMascotStage .ignis-play-effect{z-index:22!important;}
+  .bottom-nav #ignisStyleToggle{position:absolute;right:58px;top:0;min-width:44px;height:36px;display:block;border:0;background:transparent;color:var(--ink);font:800 10px system-ui;pointer-events:auto;z-index:2;}
+  .bottom-nav #ignisStyleToggle:focus-visible{outline:1px solid currentColor;outline-offset:-2px;}
+
   #ignisMascotStage .ignis-dog{position:absolute;left:0;bottom:0;width:58px;height:49px;will-change:transform;object-fit:contain;object-position:center bottom;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-drag:none;transform-origin:50% 95%;}
   #ignisMascotStage .ignis-play-ball{position:absolute;left:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#c8e73e;border:1px solid #667916;will-change:transform;}
   #ignisMascotStage .ignis-play-ball::after{content:'';position:absolute;inset:0 2px;border-left:1.5px solid #fff;border-right:1.5px solid #fff;border-radius:50%;}
@@ -1090,7 +1097,7 @@
   <div class="panel-backdrop" id="panelBackdrop"></div>
 
   <nav class="bottom-nav" id="bottomNav" style="display:none;">
-    <div id="ignisMascotStrip" class="is-off"><div id="ignisMascotStage" aria-hidden="true" hidden><img class="ignis-dog" data-dog="ragon" alt=""><img class="ignis-dog" data-dog="menggun" alt=""><img class="ignis-dog" data-dog="mengsun" alt=""><div class="ignis-play-ball" hidden></div><span class="ignis-play-effect" hidden></span></div><button type="button" id="ignisMotionToggle" aria-label="마스코트 모션 켜기·끄기" aria-pressed="false"><span>ON</span><span>OFF</span></button></div>
+    <div id="ignisMascotStrip" class="is-off"><div id="ignisMascotStage" aria-hidden="true" hidden><canvas id="ignisMascot3dCanvas" hidden></canvas><img class="ignis-dog" data-dog="ragon" alt=""><img class="ignis-dog" data-dog="menggun" alt=""><img class="ignis-dog" data-dog="mengsun" alt=""><div class="ignis-play-ball" hidden></div><span class="ignis-play-effect" hidden></span></div><button type="button" id="ignisStyleToggle" aria-label="2D와 3D 보기 전환" aria-pressed="false">2D</button><button type="button" id="ignisMotionToggle" aria-label="마스코트 모션 켜기·끄기" aria-pressed="false"><span>ON</span><span>OFF</span></button></div>
     <button id="guideToggle"><span class="bn-ic">📖</span><span class="bn-label">메뉴얼</span></button>
     <button id="fpPanelToggle"><span class="bn-ic">🔐</span><span class="bn-label">지문체크</span></button>
     <button id="topStatusBtn"><span class="bn-ic">📊</span><span class="bn-label">현황·랭킹</span></button>
@@ -10068,6 +10075,30 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
 (function initIgnisMascotMotion(){
   const strip=document.getElementById('ignisMascotStrip'), stage=document.getElementById('ignisMascotStage'), btn=document.getElementById('ignisMotionToggle'), nav=document.getElementById('bottomNav'), backdrop=document.getElementById('panelBackdrop');
   if(!strip||!stage||!btn||!nav||!backdrop)return;
+  const modeButton=document.getElementById('ignisStyleToggle'),canvas=document.getElementById('ignisMascot3dCanvas');
+  let want3d=false,model=null,pending3d=null,failed3d=false,preset="comfort";
+  function modeUI(){const on=want3d&&!!model&&!failed3d;
+    modeButton.textContent=on?'3D':want3d&&!failed3d?'…':'2D';
+    modeButton.setAttribute('aria-pressed',String(on));stage.classList.toggle('is-3d',on);canvas.hidden=!on;
+  }
+  function no3d(){failed3d=true;want3d=false;modeButton.title='이 기기에서는 3D를 지원하지 않아 2D로 표시합니다.';modeUI();}
+  function changeMode(next){want3d=next;modeUI();
+    if(!next||failed3d||model)return;
+    if(!pending3d)pending3d=new Promise((resolve,reject)=>{
+      if(window.createIgnisMascot3D){resolve();return;}
+      const external=document.createElement('script');external.src='/ignis-mascot-3d.js';external.onload=resolve;external.onerror=reject;document.head.append(external);
+    }).then(()=>{model=window.createIgnisMascot3D?.(canvas,no3d);if(!model)no3d();else modeUI();}).catch(no3d);
+  }
+  modeButton.addEventListener('click',()=>selectPreset(preset==='walk'?'comfort':'walk'));
+  function selectPreset(value){
+    preset=value;currentScene=null;sceneIndex=0;start=0;firstFrame=null;
+    changeMode(preset==='walk');
+    for(const option of document.querySelectorAll('[data-ignis-preset]'))option.setAttribute('aria-pressed',String(option.dataset.ignisPreset===preset));
+    const note=document.getElementById('presetNote');if(note)note.textContent=preset==='walk'?'천천히 산책하고, 공 앞에서 멈췄다가 따라가요.':'한 마리가 옆으로 누워 쉬고, 두 마리가 느리게 다가와 기대요.';
+  }
+  for(const option of document.querySelectorAll('[data-ignis-preset]'))option.addEventListener('click',()=>selectPreset(option.dataset.ignisPreset));
+
+
   const root=document.documentElement, reduced=matchMedia('(prefers-reduced-motion: reduce)'), dogs=[...stage.querySelectorAll('[data-dog]')], ball=stage.querySelector('.ignis-play-ball'), fx=stage.querySelector('.ignis-play-effect');
   const names=dogs.map(d=>d.dataset.dog), assets=IGNIS_V236_MASCOT_POSES;
   const hidden=new Set(), side=[1,-1,-1], flip=[1,-1,-1], depth=[.2,.7,.4];
@@ -10088,9 +10119,13 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     {name:'공 뺏기와 티격태격',frames:[F(0,[.12,.85,.49],['idle','idle','idle'],[.49,0]),F(1600,[.41,.60,.85],['run','run','idle'],[.50,0]),F(2500,[.45,.55,.82],['crouch','crouch','idle'],[.50,0],['✧',.50]),F(3100,[.29,.72,.82],['hop','hop','idle'],[.50,12],['!',.50]),F(4400,[.20,.88,.48],['run','run','run'],[.48,0]),F(5400,[.24,.78,.49],['idle','idle','happy'],[.49,13],['♥',.49]),F(6800,[.14,.50,.86],['happy','happy','happy'],[.49,0])]},
     {name:'나란히 낮잠',frames:[F(0,[.09,.50,.91],['run','idle','run']),F(1500,[.31,.50,.69],['idle','idle','idle']),F(2600,[.31,.50,.69],['sleep','sleep','sleep'],null,['zZ',.50]),F(4700,[.31,.50,.69],['sleep','sleep','sleep'],null,['zZ',.50]),F(5900,[.31,.50,.69],['happy','happy','happy'],null,['♥',.50]),F(6900,[.10,.50,.90],['run','idle','run'])]}
   ];
+  const quiet=[
+    {name:'조용히 다가와 기대기',frames:[F(0,[.47,.14,.88],['sleep','idle','idle']),F(1600,[.47,.14,.88],['sleep','idle','idle']),F(4300,[.47,.36,.68],['sleep','run','run']),F(5350,[.47,.39,.60],['sleep','crouch','crouch']),F(6450,[.47,.39,.57],['sleep','happy','happy'],null,['♡',.50]),F(8500,[.47,.39,.57],['sleep','sleep','sleep']),F(10500,[.47,.39,.57],['sleep','sleep','sleep'])]},
+    {name:'곁에서 쉬어가기',frames:[F(0,[.47,.39,.57],['sleep','sleep','sleep']),F(2800,[.47,.39,.57],['sleep','sleep','sleep']),F(4700,[.47,.34,.66],['sleep','happy','happy']),F(8100,[.47,.19,.81],['sleep','run','run']),F(10000,[.47,.19,.81],['sleep','idle','idle'])]}
+  ];
   function makeScene(index,from){
-    const src=scenes[index%scenes.length], rotation=Math.floor(index/scenes.length)%3, map=arr=>[0,1,2].map(i=>arr[(i-rotation+3)%3]);
-    return {name:src.name,frames:[F(0,from.slice(),['idle','idle','idle']),...src.frames.map(f=>({...f,t:f.t+800,p:map(f.p),m:map(f.m)}))]};
+    const group=preset==='comfort'?quiet:scenes,src=group[index%group.length], rotation=Math.floor(index/group.length)%3, map=arr=>[0,1,2].map(i=>arr[(i-rotation+3)%3]);
+    return {name:src.name,frames:[F(0,from.slice(),['idle','idle','idle']),F(430,from.slice(),['idle','idle','idle']),...src.frames.map(f=>({...f,t:f.t+1100,p:map(f.p),m:map(f.m)}))]};
   }
   function measure(){
     const h=nav.getBoundingClientRect().height;
@@ -10103,7 +10138,7 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     const dt=firstFrame===null?16:Math.min(40,ms-firstFrame);firstFrame=ms;
     if(!start)start=ms;
     if(!currentScene)currentScene=makeScene(sceneIndex,previous);
-    let elapsed=ms-start, frames=currentScene.frames,last=frames[frames.length-1];
+    const tempo=(preset==='comfort'?1.55:1.68)*Math.max(1,(stage.clientWidth/580)**.61);let elapsed=(ms-start)/tempo, frames=currentScene.frames,last=frames[frames.length-1];
     if(elapsed>=last.t){previous=last.p.slice();sceneIndex++;currentScene=makeScene(sceneIndex,previous);start=ms;elapsed=0;frames=currentScene.frames;last=frames[frames.length-1];}
     const j=Math.max(1,frames.findIndex(f=>f.t>elapsed)), a=frames[j-1], b=frames[j], t=clamp((elapsed-a.t)/Math.max(1,b.t-a.t)), u=smooth(t), w=stage.clientWidth, dogW=Math.min(58,Math.max(44,w/6.5)), span=Math.max(0,w-dogW);
     stage.dataset.scene=currentScene.name;
@@ -10114,34 +10149,39 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
       const delay=moving&&mode==='run'?rank*.095:0;
       const tt=clamp((t-delay)/(1-delay)), prog=smooth(tt);
       const center=dogW*.5+lerp(a.p[i],b.p[i],prog)*span;
-      const isRun=mode==='run', phase=(elapsed+i*74)/(isRun?119:225);
+      const isRun=mode==='run', phase=(elapsed+i*74)/(isRun?103:205);
       if(moving&&t>.025&&t<.99) side[i]=Math.sign(dist);
+      else if(preset==='comfort'&&mode!=='sleep')side[i]=b.p[i]<.47?1:-1;
       else if(currentScene.name.includes('뽀뽀')&&mode==='happy')side[i]=b.p[i]<.51?1:-1;
       flip[i]+=(side[i]-flip[i])*(1-Math.exp(-dt/55));
       const facing=side[i]*(.66+.34*Math.abs(flip[i]));
       const target=.17+rank*.25+(isRun?Math.sin(tt*Math.PI)*(.22-rank*.13):0);
       depth[i]+=(target-depth[i])*(1-Math.exp(-dt/175));
-      const z=depth[i], lift=isRun?Math.pow(Math.max(0,Math.sin(phase)),1.5)*5.5:mode==='hop'?Math.sin(Math.PI*t)*9:0;
+      const z=depth[i], lift=isRun?Math.pow(Math.max(0,Math.sin(phase)),1.5)*(preset==='comfort'?1.3:3.2):mode==='hop'?Math.sin(Math.PI*t)*9:0;
       const height=2+(1-z)*15, scale=.78+z*.22, breath=mode==='sleep'?.012*Math.sin(elapsed/340):0;
       const effort=isRun?Math.sin(phase)*1.6:0, tilt=isRun?side[i]*(3+effort):mode==='happy'?Math.sin(elapsed/220+i)*3:0;
       const left=center-dogW*.5, absent=hidden.has(d);
       d.hidden=absent;shadows[i].hidden=absent;
-      d.style.width=dogW+'px';d.style.zIndex=String(3+Math.round(z*9));d.style.transform=`translate3d(${left.toFixed(1)}px,${(-height-lift).toFixed(1)}px,0) rotate(${tilt.toFixed(1)}deg) scale(${(facing*scale).toFixed(3)},${(scale+breath).toFixed(3)})`;
+      d.style.width=dogW+'px';d.style.height='49px';
+      if(preset==='comfort')d.style.filter='saturate(.80) contrast(.94) sepia(.11)';else d.style.filter='';d.style.zIndex=String(3+Math.round(z*9));d.style.transform=`translate3d(${left.toFixed(1)}px,${(-height-lift).toFixed(1)}px,0) rotate(${tilt.toFixed(1)}deg) scale(${(facing*scale).toFixed(3)},${(scale+breath).toFixed(3)})`;
       shadows[i].style.transform=`translate3d(${(center-13).toFixed(1)}px,${(-height+3).toFixed(1)}px,0) scale(${(scale-lift*.04).toFixed(3)})`;
       const pose=mode==='hop'?'crouch':poseFor(mode,elapsed,i);
       if(d.dataset.pose!==pose){d.src=assets[names[i]][pose]||assets[names[i]].idle;d.dataset.pose=pose;}
-      return {center,side:side[i],height,lift};
+      return {center,side:side[i],height,lift,depth:z,mode,hidden:absent,carry:false};
     });
     const bpos=a.b&&b.b?[lerp(a.b[0],b.b[0],out(t)),lerp(a.b[1],b.b[1],u)]:(t<.5?a.b:b.b);
+    let bx3=0,by3=0;
     ball.hidden=!bpos;if(bpos){
-      const leader=marks[Math.floor(sceneIndex/scenes.length)%3];
-      const attached=currentScene.name.startsWith('공 줍고')&&elapsed>=3680+800&&elapsed<5700+800;
+      const lead=Math.floor(sceneIndex/scenes.length)%3,leader=marks[lead];
+      const attached=currentScene.name.startsWith('공 줍고')&&elapsed>=3680+1100&&elapsed<5700+1100;
       const bx=attached?clamp((leader.center+leader.side*dogW*.23-6)/(w-13))*(w-13):clamp(bpos[0])*(w-13);
       const bounce=a.b&&b.b&&Math.abs(a.b[0]-b.b[0])>.045?Math.abs(Math.sin(t*Math.PI*2))*(1-t)*6:0;
       const by=attached?-(leader.height+leader.lift+8):-(2+bpos[1]+bounce);
+      bx3=bx;by3=by;leader.carry=attached;
       ball.style.zIndex='14';ball.style.transform=`translate3d(${bx.toFixed(1)}px,${by.toFixed(1)}px,0) rotate(${(bx*3.4).toFixed(1)}deg)`;
     }
     const effect=t<.5?a.e:b.e;fx.hidden=!effect;if(effect){fx.textContent=effect[0];fx.style.zIndex='15';fx.style.transform=`translate3d(${clamp(effect[1])*(w-20)}px,${2-Math.sin(elapsed/240)*2}px,0)`;}
+    if(want3d&&model){try{const h=stage.clientHeight,boxes=model.render({marks,w,h,ms,elapsed,bx:bx3,by:by3,hasBall:!ball.hidden});if(boxes)boxes.forEach((b,i)=>{if(!b)return;const d=dogs[i];d.style.width=b.w+`px`;d.style.height=b.h+`px`;d.style.transform=`translate3d(${b.x}px,${b.y-h+b.h}px,0)`;});}catch{no3d();}}
     raf=requestAnimationFrame(draw);
   }
   function sync(){
