@@ -846,6 +846,14 @@
   #ignisMascotStage[hidden]{display:none;}
   .ignis-station-bone{position:absolute;left:0;bottom:0;width:17px;height:11px;z-index:20;pointer-events:none;}
   .ignis-station-bone[hidden]{display:none;}
+  #ignisMascotStage .ignis-tennis-racket{position:absolute;left:0;bottom:0;width:33px;height:19px;transform-origin:7px 10px;pointer-events:none;z-index:14;}
+  .ignis-tennis-racket[hidden],.ignis-surprise[hidden],.ignis-rain-heart[hidden]{display:none;}
+  .ignis-surprise,.ignis-rain-heart{position:absolute;left:0;top:0;pointer-events:none;z-index:23;font:900 14px/1 system-ui;color:#ad623b;}
+  .ignis-rain-heart{color:#da7297;font-size:12px;}
+  .ignis-rain-bone{z-index:19;}
+  #ignisMascotStage [role=button]:focus-visible{outline:1px solid var(--ink, #303330);outline-offset:1px;border-radius:10px;}
+  #ignisPreviewRain{margin-left:6px;border:1px solid #d6d9d5;background:transparent;border-radius:6px;padding:3px 7px;font-size:12px;color:var(--ink);}
+
   #ignisNextBeat{margin-left:6px;border:1px solid #d6d9d5;background:transparent;border-radius:6px;padding:3px 7px;font-size:12px;color:var(--ink);}
   .bottom-nav:has(> #ignisMascotStrip.has-stations:not(.is-off)){--ignis-play-height:99px;}
   #ignisMascotStrip.has-stations:not(.is-off){height:99px;}
@@ -1102,7 +1110,7 @@
   <div class="panel-backdrop" id="panelBackdrop"></div>
 
   <nav class="bottom-nav" id="bottomNav" style="display:none;">
-    <div id="ignisMascotStrip" class="is-off"><div id="ignisMascotStage" aria-hidden="true" hidden><img class="ignis-dog" data-dog="ragon" alt=""><img class="ignis-dog" data-dog="menggun" alt=""><img class="ignis-dog" data-dog="mengsun" alt=""><div class="ignis-play-ball" hidden></div><span class="ignis-play-effect" hidden></span></div><button type="button" id="ignisMotionToggle" aria-label="마스코트 모션 켜기·끄기" aria-pressed="false"><span>ON</span><span>OFF</span></button></div>
+    <div id="ignisMascotStrip" class="is-off"><div id="ignisMascotStage" role="group" aria-label="이그니스 삼형제 모션" hidden><img class="ignis-dog" data-dog="ragon" alt=""><img class="ignis-dog" data-dog="menggun" alt=""><img class="ignis-dog" data-dog="mengsun" alt=""><div class="ignis-play-ball" hidden></div><span class="ignis-play-effect" hidden></span></div><button type="button" id="ignisMotionToggle" aria-label="마스코트 모션 켜기·끄기" aria-pressed="false"><span>ON</span><span>OFF</span></button></div>
     <button id="guideToggle"><span class="bn-ic">📖</span><span class="bn-label">메뉴얼</span></button>
     <button id="fpPanelToggle"><span class="bn-ic">🔐</span><span class="bn-label">지문체크</span></button>
     <button id="topStatusBtn"><span class="bn-ic">📊</span><span class="bn-label">현황·랭킹</span></button>
@@ -10083,7 +10091,7 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
   const preset='comfort';
   const root=document.documentElement, reduced=matchMedia('(prefers-reduced-motion: reduce)'), dogs=[...stage.querySelectorAll('[data-dog]')], ball=stage.querySelector('.ignis-play-ball'), fx=stage.querySelector('.ignis-play-effect');
   const names=dogs.map(d=>d.dataset.dog), assets=IGNIS_V236_MASCOT_POSES;
-  const hidden=new Set();
+
   const shadows=dogs.map(d=>{const el=document.createElement('i');el.className='ignis-shadow';stage.prepend(el);return el;});
   let saved=null; try{saved=localStorage.getItem('ignis-mascot-motion-v235')}catch(e){}
   let enabled=saved===null?!reduced.matches:saved==='on', optIn=saved==='on', running=false, raf=0;
@@ -10097,26 +10105,72 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     {x:334,y:91,w:155,h:200,neck:222,clip:'M334 91H489V292H368V264H334Z'}
   ];
   const elSVG=(kind,attrs={})=>{const n=document.createElementNS(svgNS,kind);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
+  function limbArt(parent,far,i){
+    const palette=[['#302727','#60514c'],['#9f6740','#e7bd86'],['#382b31','#7c6865']][i];
+    const layer=elSVG('g',{'data-limbs':far?'far':'near','aria-hidden':'true',opacity:0});
+    parent.append(layer);
+    return [true,false].map(front=>{
+      const g=elSVG('g',{'data-leg':front?(far?'front-far':'front-near'):(far?'rear-far':'rear-near')});
+      const limb=elSVG('path',{fill:'none',stroke:far?palette[0]:palette[1],'stroke-width':far?4.6:5.4,'stroke-linecap':'round','stroke-linejoin':'round'});
+      const paw=elSVG('ellipse',{rx:far?3.3:3.8,ry:far?1.7:2,fill:far?palette[0]:palette[1],stroke:palette[0],'stroke-width':.75});
+      g.append(limb,paw);layer.append(g);return {layer,limb,paw,g,front,far};
+    });
+  }
+  function gaitDogs(rig,q,scale,dt,i,highFive){
+    let dx=rig.lastX===null?0:q.x-rig.lastX;rig.lastX=q.x;
+    if(Math.abs(dx)>12||dt<=0)dx=0;
+    const speed=Math.abs(dx)/(Math.max(dt,8)/1000);
+    const wanted=q.moving?clamp((speed-3)/30):0;
+    rig.walk+= (wanted-rig.walk)*(1-Math.exp(-Math.max(dt,16)/100));
+    if(!q.moving&&rig.walk<.022)rig.walk=0;
+    if(Math.abs(dx)>.10)rig.dir=dx>0?1:-1;
+    rig.dist+=Math.abs(dx)/Math.max(.58,scale);
+    const amp=rig.walk,stride=19,duty=.69;
+    const mix=Math.max(amp,highFive*.96);
+    rig.svg.dataset.gait=mix>.12?(amp>.12?'walk':'paw'):'rest';
+    rig.bodyWalk.setAttribute('opacity',mix.toFixed(3));rig.bodySit.setAttribute('opacity',(1-mix).toFixed(3));
+    const phase=(rig.dist/stride)%1;
+    rig.legs.forEach((l,j)=>{
+      const offsets=[.23,0,.73,.50],phi=(phase+offsets[j])%1;const stance=phi<duty, f=clamp((phi-duty)/(1-duty));
+      // Stance counter-moves against sprite travel, holding the foot on the ground.
+      const sweep=stance?stride*(duty/2-phi):lerp(-duty/2*stride,duty/2*stride,smooth(f));
+      const front=l.front,far=l.far, dir=rig.dir, wave=stance?0:Math.sin(f*Math.PI)*5.9*amp;
+      const hipX=38+dir*(front?10:-12)+(far?-3:3),hipY=far?51:52.9;
+      const reach=front&&!far?highFive:0;
+      const px=hipX+dir*(sweep*amp+reach*6),py=(far?62:66)-wave-reach*13;
+      const kx=lerp(hipX,px,.48)+dir*(front?-1.5:2.8),ky=lerp(hipY,py,.54);
+      l.layer.setAttribute('opacity',mix.toFixed(3));
+      l.limb.setAttribute('d',`M${hipX} ${hipY}Q${kx} ${ky} ${px} ${py-1.2}`);
+      l.paw.setAttribute('cx',px.toFixed(2));l.paw.setAttribute('cy',py.toFixed(2));l.g.dataset.contact=stance?'ground':'swing';
+    });
+  }
+
   function makeStationDog(i){
-    const v=spriteViews[i], svg=elSVG('svg',{viewBox:'0 0 76 68',class:'ignis-station-dog','aria-hidden':'true',hidden:''});
+    const v=spriteViews[i], svg=elSVG('svg',{viewBox:'0 0 76 68',class:'ignis-station-dog',role:'button',tabindex:0,'aria-label':['라곤','맹군','맹순'][i]+' · 다음 모션',hidden:''});
     const id='ignis-source-trio-'+i, defs=elSVG('defs'), full=elSVG('clipPath',{id:id+'-crop'});
     full.append(elSVG('path',{d:v.clip}));defs.append(full);
     const upper=elSVG('clipPath',{id:id+'-head'}), lower=elSVG('clipPath',{id:id+'-body'});
     upper.append(elSVG('rect',{x:v.x-1,y:v.y,width:v.w+2,height:v.neck-v.y+2}));
     lower.append(elSVG('rect',{x:v.x-1,y:v.neck-10,width:v.w+2,height:v.y+v.h-v.neck+13}));
-    defs.append(upper,lower);svg.append(defs);
+    const walkClip=elSVG('clipPath',{id:id+'-walk'});
+    walkClip.append(elSVG('rect',{x:v.x-2,y:v.neck-10,width:v.w+4,height:v.y+v.h-v.neck-22}));
+    defs.append(upper,lower,walkClip);svg.append(defs);
+    const far=limbArt(svg,true,i);
     const scale=Math.min(.30,60/v.h), placement=`translate(${38-(v.x+v.w/2)*scale} ${66-(v.y+v.h)*scale}) scale(${scale})`;
     function piece(name){
       const group=elSVG('g',{'data-part':name}), pane=elSVG('g',{transform:placement,'clip-path':`url(#${id}-${name})`});
       pane.append(elSVG('image',{x:0,y:0,width:512,height:341,href:STATION_TRIO_SRC,'clip-path':`url(#${id}-crop)`}));
       group.append(pane);svg.append(group);return group;
     }
-    const body=piece('body'), head=piece('head');
+    const body=elSVG('g',{'data-rig':'torso'});svg.append(body);
+    const bodySit=piece('body');body.append(bodySit);
+    const bodyWalk=piece('walk');bodyWalk.setAttribute('opacity','0');body.append(bodyWalk);
+    const near=limbArt(svg,false,i),head=piece('head');
     const pouch=elSVG('g',{opacity:0,transform:'translate(45 51)'});
     pouch.append(elSVG('path',{d:'M0 0h8v7l-4 2-4-2Z',fill:'#a6714c',stroke:'#653c29','stroke-width':.8}),elSVG('path',{d:'M0 0h8l-1 3H1Z',fill:'#dca96e'}),elSVG('circle',{cx:4,cy:3,r:.65,fill:'#ffdf95'}));
     body.append(pouch);
-    svg.addEventListener('click',()=>dogs[i].click());stage.append(svg);
-    return {svg,body,head,pouch};
+    wireAdvance(svg);stage.append(svg);
+    return {svg,body,bodySit,bodyWalk,head,pouch,legs:[...far,...near],lastX:null,walk:0,dist:0,dir:i===2?-1:1};
   }
   const stationDogs=[0,1,2].map(makeStationDog);
   const stationStops=[.15,.50,.85];
@@ -10152,22 +10206,97 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     K(34400,m(.50,-.65,0,0),m(.29,.24),m(.81,-.35)),
     K(35900,m(.50,-.36,0,1),m(.26,.19),m(.82,-.37)),
     K(38500,m(.50,-.32,0,1),m(.23,.27),m(.82,-.35)),
-    K(40100,m(.50,.12),m(.20,.32),m(.84,-.35)),
-    K(44100,m(.50,.20),m(.15,.35),m(.85,-.35)),
-    K(47000,m(.50,.20),m(.15,.35),m(.85,-.35))
+    K(40100,m(.50,.68),m(.20,.32),m(.71,-.62)),
+    K(42300,m(.50,.83),m(.21,.48),m(.595,-.82)),
+    K(43400,m(.50,.77),m(.22,.73),m(.595,-.75)),
+    K(45100,m(.50,.28),m(.20,.19),m(.70,.62)),
+    K(48500,m(.50,.20),m(.15,.35),m(.85,-.35)),
+    K(51000,m(.50,.20),m(.15,.35),m(.85,-.35))
   ];
-  const chapters=[[0,'낮잠'],[3200,'깨어나 기지개'],[8800,'만나서 뽀뽀'],[13600,'티격태격하고 도망가기'],[22500,'테니스공 놀이'],[31500,'앗, 생각났어!'],[33200,'주머니에서 뼈다귀 꺼내기'],[35800,'오독오독 간식'],[40400,'다시 쉬기']];
+  const chapters=[[0,'낮잠'],[3200,'깨어나 기지개'],[8800,'만나서 뽀뽀'],[13600,'티격태격하고 도망가기'],[22500,'테니스공 놀이'],[31500,'앗, 생각났어!'],[33200,'주머니에서 뼈다귀 꺼내기'],[35800,'오독오독 간식'],[40500,'친구와 하이파이브'],[44200,'고개 갸웃, 뭐지?'],[47000,'다시 쉬기']];
   const bone=document.createElementNS(svgNS,'svg');bone.setAttribute('viewBox','0 0 30 18');bone.setAttribute('class','ignis-station-bone');
   bone.innerHTML='<path d="M7 5.7h16c.8-4.5 6.5-3.7 5.7.8-.15 1-.8 1.8-1.6 2.5.8.7 1.5 1.5 1.6 2.5.8 4.5-4.9 5.3-5.7.8H7c-.8 4.5-6.5 3.7-5.7-.8.15-1 .8-1.8 1.6-2.5-.8-.7-1.5-1.5-1.6-2.5C.5 2 6.2 1.2 7 5.7Z" fill="#fff0ca" stroke="#6c4a41" stroke-width="1.5"/>';
   bone.setAttribute('hidden','');stage.append(bone);
+  const PLAY_LOOP_MS=51000, BONE_RAIN_INTERVAL_MS=600000;
+  const racket=elSVG('svg',{viewBox:'0 0 36 22',class:'ignis-tennis-racket',hidden:'','aria-hidden':'true'});
+  racket.innerHTML='<path d="M2 11h13" stroke="#605040" stroke-width="3.1" stroke-linecap="round"/><path d="M3 11h5" stroke="#f3c879" stroke-width="4" stroke-linecap="round"/><ellipse cx="26" cy="11" rx="9" ry="7.8" fill="#faf9e8" stroke="#528065" stroke-width="2"/><path d="M21 6v10m5-11v12m5-11v10M19 8h14m-15 3h16m-15 3h14" stroke="#a2ae83" stroke-width=".57"/>';
+  stage.append(racket);
+  const badge=(className,value)=>{const el=document.createElement('span');el.className=className;el.textContent=value;el.hidden=true;el.setAttribute('aria-hidden','true');stage.append(el);return el;};
+  const surprises=[null,badge('ignis-surprise','!'),badge('ignis-surprise','!')];
+  const hearts=Array.from({length:6},()=>badge('ignis-rain-heart','♥'));
+  const stack=[];
+  for(let row=0;row<4;row++)for(let j=0;j<4-row;j++){
+    const x=bone.cloneNode(true);x.classList.add('ignis-rain-bone');x.setAttribute('hidden','');stage.append(x);stack.push({el:x,row,o:j-(3-row)*.5});
+  }
+  let visibleMotionMs=0,nextRainAt=BONE_RAIN_INTERVAL_MS,rainStart=null;
+  document.getElementById('ignisPreviewRain')?.addEventListener('click',()=>{if(!stage.hidden)rainStart=visibleMotionMs;});
+  function renderRain(w,tracked){
+    if(visibleMotionMs>=nextRainAt){rainStart=visibleMotionMs;nextRainAt=(Math.floor(visibleMotionMs/BONE_RAIN_INTERVAL_MS)+1)*BONE_RAIN_INTERVAL_MS;}
+    const t=rainStart===null?-1:visibleMotionMs-rainStart;
+    const active=t>=0&&t<6300;
+    if(!active){for(const n of stack)n.el.setAttribute('hidden','');for(const h of hearts)h.hidden=true;stage.dataset.boneRain='off';stage.dataset.bonePile='0';return;}
+    let landed=0;
+    stack.forEach(({el,row,o},i)=>{
+      const p=clamp((t-100-i*114)/650);
+      if(t<100+i*114){el.setAttribute('hidden','');return;}
+      el.removeAttribute('hidden');
+      const gx=w*.5+o*15-8, floor=-2-row*8;
+      const gy=lerp(-87+row*2,floor,p*p)-Math.max(0,Math.sin(clamp((p-.89)/.11)*Math.PI))*2;
+      const dx=(i%3-1)*(1-p)*21;
+      el.style.opacity=String(1-smooth(clamp((t-5350)/950)));
+      el.style.transform=`translate3d(${gx+dx}px,${gy}px,0) rotate(${(i%2===0?24:-36)*(1-p)}deg)`;
+      if(p>=1)landed++;
+    });
+    stage.dataset.boneRain=landed===10?'pile':'falling';stage.dataset.bonePile=String(landed);
+    hearts.forEach((h,i)=>{
+      const side=i%2?-1:1, actor=Math.floor(i/2), p=clamp((t-1790-actor*115)/1810);
+      h.hidden=p===0||p>=1;if(h.hidden)return;
+      h.style.opacity=String(Math.sin(p*Math.PI)**.55);
+      h.style.transform=`translate3d(${tracked[actor].x-5+side*(4+15*p)}px,${65-39*p}px,0) scale(${.50+.62*Math.sin(p*Math.PI)})`;
+    });
+  }
+  function tennisMotion(time,w,tracked){
+    const pick=22900,prep=23850,hit=24800,follow=25650,put=27000,end=29100, x=tracked[0].x;
+    const shown=time>=pick&&time<put;
+    racket.toggleAttribute('hidden',!shown);stage.dataset.racketPhase=shown?(time<hit?'draw':time<follow?'forehand':'return'):'off';
+    if(shown){
+      const draw=smooth(clamp((time-pick)/(prep-pick))), swing=smooth(clamp((time-prep)/(hit-prep))), through=smooth(clamp((time-hit)/(follow-hit))), back=smooth(clamp((time-follow)/(put-follow)));
+      const angle=lerp(lerp(lerp(72,33,draw),-158,swing),-218,through)+130*back;
+      const gx=x+5,gy=lerp(-15,-21,draw)+6*back;
+      racket.style.transform=`translate3d(${gx-7}px,${gy-1}px,0) rotate(${angle}deg) scale(${lerp(.57,1,draw)*(1-.35*back)})`;
+    }
+    const showBall=time>=22200&&time<end;ball.hidden=!showBall;
+    if(showBall){
+      const onRight=time<hit, q=onRight?clamp((time-22200)/(hit-22200)):clamp((time-hit)/(end-hit)), contactX=x+5+19*Math.cos(-158*Math.PI/180),contactY=-21+19*Math.sin(-158*Math.PI/180);
+      const travel=onRight?Math.pow(q,.92):1-Math.pow(1-q,1.45);
+      const bx=onRight?lerp(w*.88,contactX,travel):lerp(contactX,w*.125,travel);
+      const by=onRight?lerp(-2,contactY,q)+3*Math.sin(Math.PI*q*2)*(1-q):lerp(contactY,-2,q)-19*Math.sin(Math.PI*q);
+      ball.style.zIndex='13';ball.style.transform=`translate3d(${bx-6}px,${by}px,0) rotate(${bx*3}deg)`;
+      ball.dataset.flight=onRight?'incoming':'outgoing';
+    }else ball.dataset.flight='off';
+    const shock=clamp((time-hit)/1010), reaction=time>=hit&&time<hit+1010;
+    surprises.forEach((badge,i)=>{if(!badge)return;badge.hidden=!reaction;if(!reaction)return;
+      badge.style.transform=`translate3d(${tracked[i].x+(i===1?-13:9)}px,${54-7*Math.sin(Math.PI*shock)}px,0) scale(${.65+.45*Math.sin(Math.PI*shock)})`;
+    });
+    return reaction?Math.sin(shock*Math.PI):0;
+  }
+
   const nextChapter=document.getElementById('ignisNextBeat');
   let chapterName='';
-  nextChapter?.addEventListener('click',()=>{
-
-    const w=stage.clientWidth||390,rate=Math.max(1,(w/650)**.38), at=(stationElapsed/rate)%47000;
-    const next=chapters.find(q=>q[0]>at+75);
-    stationElapsed=(next?.[0]??0)*rate;stationLast=null;
-  });
+  function advanceBeat(){
+    if(stage.hidden)return;
+    const w=stage.clientWidth||390, rate=Math.max(1,(w/650)**.38),at=(stationElapsed/rate)%PLAY_LOOP_MS;
+    const next=chapters.find(q=>q[0]>at+.1);
+    stationElapsed=(next?.[0]??0)*rate;stationLast=null;rainStart=null;
+    for(const rig of stationDogs){rig.lastX=null;rig.walk=0;}
+  }
+  nextChapter?.addEventListener('click',advanceBeat);
+  function wireAdvance(node){
+    node.addEventListener('click',advanceBeat);
+    node.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();advanceBeat();}
+    });
+  }
   function showStation(flag){
     stage.classList.toggle('is-stations',flag);strip.classList.toggle('has-stations',flag);
     for(const el of stationDots)el.hidden=!flag;
@@ -10175,16 +10304,19 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     if(!flag){chapterName='';for(const a of stationDogs)a.svg.setAttribute('hidden','');for(const d of dogs)d.style.removeProperty('z-index');bone.setAttribute('hidden','');}
   }
   function stationStep(ms){
-    if(stationLast!==null)stationElapsed+=Math.min(50,Math.max(0,ms-stationLast));
-    stationLast=ms;
+    const elapsed=stationLast===null?0:Math.max(0,ms-stationLast),dt=Math.min(50,elapsed);
+    stationElapsed+=dt;visibleMotionMs+=elapsed;stationLast=ms;
     const w=stage.clientWidth;if(!w)return;
     const width=Math.min(58,Math.max(48,w*.16)),rate=Math.max(1,(w/650)**.38);
-    const time=(stationElapsed/rate)%47000;
+    const time=(stationElapsed/rate)%PLAY_LOOP_MS;
+    if(visibleMotionMs>=nextRainAt){rainStart=visibleMotionMs;nextRainAt=(Math.floor(visibleMotionMs/BONE_RAIN_INTERVAL_MS)+1)*BONE_RAIN_INTERVAL_MS;}
+    const rainAge=rainStart===null?-1:visibleMotionMs-rainStart;
+    const rainWake=rainAge<0||rainAge>6300?0:smooth(clamp(rainAge/580))*(1-smooth(clamp((rainAge-5590)/710)));
     const pair=Math.max(1,story.findIndex(k=>k.t>time)), a=story[pair-1], b=story[pair];
     const t=clamp((time-a.t)/(b.t-a.t)), p=smooth(t), headEase=smooth(clamp((time-a.t+180)/(b.t-a.t)));
     const bodyEase=smooth(clamp((time-a.t-190)/Math.max(380,b.t-a.t-190)));
     
-    const fading=time<3200?1:time<4500?1-smooth(clamp((time-3200)/1300)):time>42100?smooth(clamp((time-42100)/1850)):0;
+    const fading=(time<3200?1:time<4500?1-smooth(clamp((time-3200)/1300)):time>47700?smooth(clamp((time-47700)/1450)):0)*(1-rainWake);
     let chapter=chapters[0][1];for(const [at,n] of chapters)if(time>=at)chapter=n;
     if(chapter!==chapterName){chapterName=chapter;stage.dataset.scene=chapter;}
     stage.dataset.storyMs=String(Math.round(time));
@@ -10196,47 +10328,45 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
       const lift=moving?Math.pow(Math.max(0,foot),1.5)*(i===0?2.4:4.4)*Math.sin(t*Math.PI)**.28:0;
       return {x,turn,bodyTurn,s,c,foot,lift,moving};
     });
+    const shock=tennisMotion(time,w,tracked);
+    const clap=Math.sin(clamp((time-41700)/1950)*Math.PI)**2;
+    const puzzled=Math.sin(clamp((time-44300)/1900)*Math.PI)**2;
     tracked.forEach((q,i)=>{
-      const d=dogs[i], absent=hidden.has(d), rig=stationDogs[i], x=q.x, width2=i===0?width+3:width;
+      const d=dogs[i], rig=stationDogs[i], x=q.x, width2=i===0?width+3:width;
       d.dataset.stationX=x.toFixed(1);
       d.dataset.station=i===0&&time<4500?'2':Math.abs(x/w-.15)<.012?'1':Math.abs(x/w-.85)<.012?'3':'0';
-      shadows[i].hidden=absent;
-      shadows[i].style.transform=`translate3d(${x-13}px,${i===1?-4:-2}px,0) scale(${1-q.lift*.045})`;
+      shadows[i].hidden=false;
+      shadows[i].style.transform=`translate3d(${x-13}px,${i===1?-4:-2}px,0) scale(1)`;
       const idea=i===0&&time>=31500&&time<33400;
-      if(i===0&&fading>.001&&!absent){
+      if(i===0&&fading>.001){
         d.hidden=false;d.style.opacity=String(fading);d.style.width=width2+'px';d.style.height='42px';d.style.zIndex='3';
         if(d.dataset.pose!=='sleep'){d.src=assets[names[i]].sleep;d.dataset.pose='sleep';}
         d.style.transform=`translate3d(${w*.5-width2/2}px,-2px,0)`;
       }else {d.hidden=true;d.style.removeProperty('opacity');}
-      if(absent||(i===0&&fading>.998)){rig.svg.setAttribute('hidden','');return;}
+      if(i===0&&fading>.998){rig.svg.setAttribute('hidden','');return;}
       rig.svg.removeAttribute('hidden');
       rig.svg.style.opacity=i===0?String(1-fading):'1';
       rig.svg.style.width=width2+'px';
-      rig.svg.style.transform=`translate3d(${x-width2/2}px,${-(i===1?4:2)-q.lift}px,0)`;
+      rig.svg.style.transform=`translate3d(${x-width2/2}px,${-(i===1?4:2)}px,0)`;
       rig.svg.style.zIndex=String(5+i);
       // Retain the source face; head anticipates the turn, then shoulders follow.
       const turn=q.turn, torso=q.bodyTurn, breath=q.moving?0:Math.sin(ms*.002+i)*.40;
       const close=i<2&&time>10400&&time<11700?Math.sin(clamp((time-10400)/1300)*Math.PI)*.92:0;
       const jaw=q.c*Math.max(0,Math.sin(ms*.016))*.80;
-      rig.head.setAttribute('transform',`translate(${turn*1.6 + q.s*2.0 + close*(i===0?-1:1)} ${breath+q.s*4-jaw-(idea?1.55:0)}) rotate(${turn*3.7+q.s*8} 38 40)`);
+      const shocked=i===0?0:shock, greet=i===1?0:clap, ask=i===1?puzzled:0;
+      gaitDogs(rig,q,Math.min(width2/76,49/68),dt,i,greet);
+      rig.head.setAttribute('transform',`translate(${turn*1.6 + q.s*2.0 + close*(i===0?-1:1)} ${breath+q.s*4-jaw-(idea?1.55:0)-shocked*3.4-ask*.8-rainWake*1.65}) rotate(${turn*3.7+q.s*8+(i===1?1:-1)*shocked*10+ask*12} 38 40)`);
       rig.body.setAttribute('transform',`translate(${torso*1.05-q.s*.8} ${q.s*1.4}) rotate(${torso*1.7+q.s*2} 38 59)`);
-      rig.pouch.setAttribute('opacity',i===0&&time>=32800&&time<39700?'1':'0');
+      rig.pouch.setAttribute('opacity',i===0&&((time>=22900&&time<27000)||(time>=32800&&time<39700))?'1':'0');
     });
-    const held=(time>=22300&&time<=29100);
-    ball.hidden=!held;
-    if(held){
-      const tBall=smooth(clamp((time-22500)/4700)), back=smooth(clamp((time-27700)/1400));
-      const bx=w*lerp(lerp(.24,.87,tBall),.79,back);
-      const by=-3-Math.abs(Math.sin(tBall*Math.PI*4))*5*Math.sin(tBall*Math.PI);
-      ball.style.zIndex='12';ball.style.transform=`translate3d(${bx-6}px,${by}px,0) rotate(${bx*3}deg)`;
-    }
     let reaction='',fxX=.50;
-    if(time>=10750&&time<11600&&!hidden.has(dogs[0])&&!hidden.has(dogs[1])){reaction='♥';fxX=(tracked[0].x+tracked[1].x)/(2*w);}
-    else if(time>=15780&&time<16700&&!hidden.has(dogs[1])&&!hidden.has(dogs[2])){reaction='✦';fxX=(tracked[1].x+tracked[2].x)/(2*w);}
-    else if(time>=31500&&time<33350&&!hidden.has(dogs[0]))reaction='!';
+    if(time>=10750&&time<11600){reaction='♥';fxX=(tracked[0].x+tracked[1].x)/(2*w);}
+    else if(time>=15780&&time<16700){reaction='✦';fxX=(tracked[1].x+tracked[2].x)/(2*w);}
+    else if(time>=31500&&time<33350)reaction='!';
+    else if(clap>.43){reaction='✧';fxX=.55;}else if(puzzled>.45){reaction='?';fxX=tracked[1].x/w;}
     fx.hidden=!reaction;
     if(reaction){fx.textContent=reaction;fx.style.color=reaction==='♥'?'#d36c89':'#ab713e';fx.style.transform=`translate3d(${fxX*w-5}px,20px,0)`;}
-    const useBone=time>=33750&&time<39000&&!hidden.has(dogs[0]);
+    const useBone=time>=33750&&time<39000;
     if(useBone){
       const progress=smooth(clamp((time-33750)/1800)), bite=time>35750?Math.sin(ms*.016)*1.1:0;
       const consume=clamp((time-37800)/1200), shrink=1-.75*consume;
@@ -10244,6 +10374,7 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
       bone.style.opacity=String(1-consume);
       bone.style.transform=`translate3d(${w*.50+lerp(8,-5,progress)}px,${-lerp(12,26,progress)-bite}px,0) rotate(${lerp(9,-14,progress)}deg) scale(${shrink})`;
     }else bone.setAttribute('hidden','');
+    renderRain(w,tracked);
   }
   function measure(){
     const h=nav.getBoundingClientRect().height;
@@ -10258,8 +10389,8 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     if(play&&!running){running=true;raf=requestAnimationFrame(draw);}else if(!play&&running){running=false;cancelAnimationFrame(raf);stationLast=null;}
     measure();
   }
-  btn.addEventListener('click',()=>{enabled=!(enabled&&(!reduced.matches||optIn));optIn=enabled;try{localStorage.setItem('ignis-mascot-motion-v235',enabled?'on':'off')}catch(e){}if(enabled)hidden.clear();sync();});
-  dogs.forEach((dog,i)=>dog.addEventListener('click',()=>{hidden.add(dog); dog.hidden=true;shadows[i].hidden=true;if(hidden.size===dogs.length){enabled=false;optIn=false;try{localStorage.setItem('ignis-mascot-motion-v235','off')}catch(e){}sync();}}));
+  btn.addEventListener('click',()=>{enabled=!(enabled&&(!reduced.matches||optIn));optIn=enabled;try{localStorage.setItem('ignis-mascot-motion-v235',enabled?'on':'off')}catch(e){}sync();});
+  dogs.forEach((dog,i)=>{dog.setAttribute('role','button');dog.tabIndex=0;dog.setAttribute('aria-label',['라곤','맹군','맹순'][i]+' · 다음 모션');wireAdvance(dog);});
   new MutationObserver(sync).observe(nav,{attributes:true,attributeFilter:['style']});new MutationObserver(sync).observe(backdrop,{attributes:true,attributeFilter:['class']});
   let wasLocked=root.classList.contains('gate-locked');new MutationObserver(()=>{const locked=root.classList.contains('gate-locked');if(locked!==wasLocked){wasLocked=locked;sync();}}).observe(root,{attributes:true,attributeFilter:['class']});
   if(typeof ResizeObserver!=='undefined')new ResizeObserver(measure).observe(nav);window.addEventListener('resize',measure,{passive:true});document.addEventListener('visibilitychange',sync);if(reduced.addEventListener)reduced.addEventListener('change',sync);sync();
