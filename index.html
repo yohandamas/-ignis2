@@ -844,6 +844,9 @@
   #ignisMascotStrip.is-off{height:32px;}
   #ignisMascotStage{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;background:transparent;}
   #ignisMascotStage[hidden]{display:none;}
+  .ignis-station-bone{position:absolute;left:0;bottom:0;width:17px;height:11px;z-index:20;pointer-events:none;}
+  .ignis-station-bone[hidden]{display:none;}
+  #ignisNextBeat{margin-left:6px;border:1px solid #d6d9d5;background:transparent;border-radius:6px;padding:3px 7px;font-size:12px;color:var(--ink);}
   .bottom-nav:has(> #ignisMascotStrip.has-stations:not(.is-off)){--ignis-play-height:99px;}
   #ignisMascotStrip.has-stations:not(.is-off){height:99px;}
   #ignisMascotStage .ignis-station-dog{position:absolute;left:0;bottom:0;height:49px;overflow:visible;pointer-events:auto;cursor:pointer;will-change:transform;}
@@ -10130,7 +10133,7 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
     svg.setAttribute('class','ignis-station-dog');
     svg.setAttribute('aria-hidden','true');
     svg.setAttribute('hidden','');
-    const accessory=i===1?
+    const accessory=i===0? '<g fill="#f4a644" stroke="#683e35"><path d="M22 29q4-7 14-2h4q10-5 14 2l-2 4q-9 2-13-2h-2q-5 4-13 2z"/><path d="M26 30h7m10 0h7" stroke="#755267" stroke-width="2.1"/></g>':i===1?
       '<path d="M22 29q1-14 15-14t16 13q-17-5-31 1Z" fill="'+c.trim+'"/><path d="M24 28q18-6 29 1l3 4q-20-6-32-1Z" fill="#76ae7e"/><path d="M34 26v-6l3 4 3-4v6" fill="none" stroke="#fbf1da" stroke-width="1.35"/>':
       '<path d="M35 20q-10-9-16-5-3 2 0 9 7 5 16-1m5-3q10-9 16-5 3 2 0 9-7 5-16-1" fill="'+c.trim+'"/><circle cx="38" cy="21" r="4.3" fill="#ffa9bb"/>';
     svg.innerHTML='<g stroke="#422e32" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">'+
@@ -10139,7 +10142,7 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
       '<ellipse cx="38" cy="49" rx="15" ry="9" fill="'+c.fur+'"/>'+
       '<path d="M29 45q9-6 18 0l-2 9H32Z" fill="'+c.cream+'" stroke="none"/>'+
       '<path d="M28 43q9 5 20 0l-1 6q-11 4-19-1Z" fill="'+c.trim+'"/>'+
-      '<path d="M34 51q3 3 6 0" fill="none" stroke="#9e754f" stroke-width=".7"/></g>'+
+      '<path d="M34 51q3 3 6 0" fill="none" stroke="#9e754f" stroke-width=".7"/><g data-pouch opacity="0"><path d="M42 45h12v9q-6 5-12 0Z" fill="#996148"/><path d="M42 46h12v3H42Z" fill="#cb8d59"/><circle cx="48" cy="49" r="1" fill="#f5da91"/></g></g>'+
       '<g data-feet>'+
       '<ellipse cx="51" cy="56" rx="5" ry="3.5" fill="'+c.cream+'"/><ellipse cx="26" cy="56" rx="5" ry="3.5" fill="'+c.cream+'"/>'+
       '<ellipse cx="44" cy="60" rx="5.4" ry="3.6" fill="'+c.cream+'"/><ellipse cx="32" cy="60" rx="5.4" ry="3.6" fill="'+c.cream+'"/></g>'+
@@ -10151,85 +10154,146 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
       accessory+
       '<g data-face><ellipse cx="30" cy="34" rx="2.2" ry="3.5" fill="#382429" stroke="none"/><ellipse cx="46" cy="34" rx="2.2" ry="3.5" fill="#382429" stroke="none"/>'+
       '<circle cx="29.5" cy="33" r=".7" fill="#fff4df" stroke="none"/><circle cx="45.5" cy="33" r=".7" fill="#fff4df" stroke="none"/>'+
-      '<path d="M34 38q4-3 8 0-2 3-4 3t-4-3Z" fill="#533638"/><path d="M34 43q4 2 8 0" fill="none" stroke-width="1.1"/></g>'+
+      '<path d="M34 38q4-3 8 0-2 3-4 3t-4-3Z" fill="#533638"/><path d="M34 43q4 2 8 0" data-mouth fill="none" stroke-width="1.1"/><path data-brows d="M26 28q4-3 8-1m8 0q4-2 8 1" fill="none" opacity="0"/></g>'+
       '</g></g>';
     svg.addEventListener('click',()=>dogs[i].click());
     stage.append(svg);
-    return {svg,body:svg.querySelector('[data-body]'),head:svg.querySelector('[data-head]'),face:svg.querySelector('[data-face]'),tail:svg.querySelector('[data-tail]'),feet:[...svg.querySelector('[data-feet]').children]};
+    return {svg,body:svg.querySelector('[data-body]'),head:svg.querySelector('[data-head]'),face:svg.querySelector('[data-face]'),tail:svg.querySelector('[data-tail]'),mouth:svg.querySelector('[data-mouth]'),brows:svg.querySelector('[data-brows]'),pouch:svg.querySelector('[data-pouch]'),feet:[...svg.querySelector('[data-feet]').children]};
   }
-  const stationDogs=[null,makeStationDog(1),makeStationDog(2)];
+  const stationDogs=[0,1,2].map(makeStationDog);
   const stationStops=[.15,.50,.85];
   const stationDots=document.body.hasAttribute('data-motion-review')?stationStops.map((fraction,i)=>{
     const el=document.createElement('span');
     el.className='ignis-station-marker';el.style.left=fraction*100+'%';el.textContent=String(i+1);el.hidden=true;stage.append(el);return el;
   }):[];
   let stationElapsed=0,stationLast=null;
-  function showStation(flag){stage.classList.toggle('is-stations',flag);strip.classList.toggle('has-stations',flag);for(const el of stationDots)el.hidden=!flag;
-    if(!flag)for(const a of stationDogs)if(a)a.svg.setAttribute('hidden','');
-    if(!flag)for(const d of dogs)d.style.removeProperty('z-index');
+  const m=(x,face,stretch=0,chew=0)=>({x,face,stretch,chew});
+  const K=(t,leader,menggun,mengsun)=>({t,p:[leader,menggun,mengsun]});
+  const story=[
+    K(0,m(.50,.2),m(.15,.35),m(.85,-.35)),
+    K(3200,m(.50,.2),m(.15,.35),m(.85,-.35)),
+    K(4100,m(.50,.2),m(.15,.35),m(.85,-.35)),
+    K(5350,m(.50,.40,1),m(.17,.68),m(.84,-.65)),
+    K(6620,m(.50,.40,.88),m(.185,.75),m(.83,-.65)),
+    K(8050,m(.50,-.65,0),m(.28,.70),m(.77,-.40)),
+    K(10200,m(.50,-.75),m(.405,.88),m(.75,-.25)),
+    K(11300,m(.50,-.88),m(.427,.90),m(.75,-.50)),
+    K(12800,m(.50,-.70),m(.38,.55),m(.72,-.80)),
+    K(15000,m(.49,.55),m(.46,.75),m(.61,-.80)),
+    K(16250,m(.49,.56),m(.475,.82),m(.59,-.88)),
+    K(17100,m(.49,.60),m(.462,-.88),m(.58,-.83)),
+    K(18500,m(.50,.65),m(.28,-.92),m(.40,-.92)),
+    K(20600,m(.50,-.10),m(.17,-.50),m(.29,-.70)),
+    K(22100,m(.50,-.32),m(.20,.78),m(.38,.64)),
+    K(23400,m(.50,.28),m(.26,.83),m(.46,.8)),
+    K(26100,m(.50,.56),m(.38,.85),m(.73,.90)),
+    K(27700,m(.50,.64),m(.48,.85),m(.84,.65)),
+    K(29400,m(.50,.73),m(.44,-.38),m(.79,-.75)),
+    K(31300,m(.50,.29),m(.33,-.62),m(.78,.32)),
+    K(32700,m(.50,-.52),m(.31,.26),m(.79,-.29)),
+    K(34400,m(.50,-.65,0,0),m(.29,.24),m(.81,-.35)),
+    K(35900,m(.50,-.36,0,1),m(.26,.19),m(.82,-.37)),
+    K(38500,m(.50,-.32,0,1),m(.23,.27),m(.82,-.35)),
+    K(40100,m(.50,.12),m(.20,.32),m(.84,-.35)),
+    K(44100,m(.50,.20),m(.15,.35),m(.85,-.35)),
+    K(47000,m(.50,.20),m(.15,.35),m(.85,-.35))
+  ];
+  const chapters=[[0,'낮잠'],[3200,'깨어나 기지개'],[8800,'만나서 뽀뽀'],[13600,'티격태격하고 도망가기'],[22500,'테니스공 놀이'],[31500,'앗, 생각났어!'],[33200,'주머니에서 뼈다귀 꺼내기'],[35800,'오독오독 간식'],[40400,'다시 쉬기']];
+  const bone=document.createElementNS(svgNS,'svg');bone.setAttribute('viewBox','0 0 30 18');bone.setAttribute('class','ignis-station-bone');
+  bone.innerHTML='<path d="M7 5.7h16c.8-4.5 6.5-3.7 5.7.8-.15 1-.8 1.8-1.6 2.5.8.7 1.5 1.5 1.6 2.5.8 4.5-4.9 5.3-5.7.8H7c-.8 4.5-6.5 3.7-5.7-.8.15-1 .8-1.8 1.6-2.5-.8-.7-1.5-1.5-1.6-2.5C.5 2 6.2 1.2 7 5.7Z" fill="#fff0ca" stroke="#6c4a41" stroke-width="1.5"/>';
+  bone.setAttribute('hidden','');stage.append(bone);
+  const nextChapter=document.getElementById('ignisNextBeat');
+  let chapterName='';
+  nextChapter?.addEventListener('click',()=>{
+    if(preset!=='comfort')selectPreset('comfort');
+    const w=stage.clientWidth||390,rate=Math.max(1,(w/650)**.38), at=(stationElapsed/rate)%47000;
+    const next=chapters.find(q=>q[0]>at+75);
+    stationElapsed=(next?.[0]??0)*rate;stationLast=null;
+  });
+  function showStation(flag){
+    stage.classList.toggle('is-stations',flag);strip.classList.toggle('has-stations',flag);
+    for(const el of stationDots)el.hidden=!flag;
+    if(nextChapter)nextChapter.hidden=!flag;
+    if(!flag){chapterName='';for(const a of stationDogs)a.svg.setAttribute('hidden','');for(const d of dogs)d.style.removeProperty('z-index');bone.setAttribute('hidden','');}
   }
   function stationStep(ms){
     if(stationLast!==null)stationElapsed+=Math.min(50,Math.max(0,ms-stationLast));
     stationLast=ms;
-    const w=stage.clientWidth;
-    if(!w)return;
-    const width=Math.min(58,Math.max(48,w*.16)), travel=w*.7;
-    const each=Math.max(3800,Math.round(travel/.084)), lead=520, dwell=1800, arrive=each+lead;
-    const duration=2400+(arrive*4)+(dwell*5);
-    let time=stationElapsed%duration;
-    const legs=[
-      [1,0,2,2400],[1,2,0,2400+arrive+dwell],
-      [2,2,0,2400+2*(arrive+dwell)],[2,0,2,2400+3*(arrive+dwell)]
-    ];
-    const poses=[{x:w*.50,base:2,air:0,neck:.18,torso:0,station:2,hopping:false},
-      {x:w*.15,base:2,air:0,neck:.36,torso:.10,station:1,hopping:false},
-      {x:w*.85,base:2,air:0,neck:-.36,torso:-.1,station:3,hopping:false}];
-    for(const [who,from,to,begins] of legs){
-      if(time<begins)continue;
-      const p=poses[who], dir=Math.sign(to-from), start=w*stationStops[from], end=w*stationStops[to]+(to===(who===1?2:0)?-dir*Math.min(27,travel*.09):0);
-      const u=clamp((time-begins-lead)/each), signal=clamp((time-begins)/lead);
-      const path=smooth(u), x=lerp(start,end,path), gap=Math.abs(x-w*.5), halfSpan=Math.min(56,w*.15), obstacle=u>0&&u<1&&gap<halfSpan;
-      const small= Math.pow(Math.sin(path*Math.PI*Math.max(3,Math.round(travel/59))),2)*8*Math.sin(u*Math.PI)**.18;
-      const high=obstacle?Math.pow(Math.cos(gap/halfSpan*Math.PI/2),1.38)*43:0;
-      const lean=dir*(obstacle?.19:.10)*Math.sin(Math.PI*u);
-      // Reaching the opposite stop reserves a spot beside the other dog.
-      // The return leg starts at that exact position rather than snapping.
-      const incoming=from===(who===1?2:0)?dir*Math.min(27,travel*.09):0;
-      p.x=x+incoming*(1-path);p.base=who===1?4:2;p.air=Math.max(small,high);
-      p.neck=lerp(p.neck,dir*.95,smooth(signal));p.torso=lerp(p.torso,dir*.7,smooth(clamp((time-begins-230)/525)))+lean;
-      p.station=u<=0?from+1:u>=1?to+1:0;p.hopping=u>0&&u<1;
-      p.obstacle=obstacle;p.foot=Math.sin(path*Math.PI*2*Math.max(3,Math.round(travel/59)));
-      if(u===1&&time-begins>arrive+200){const calm=smooth(clamp((time-begins-arrive-200)/690));p.neck=lerp(p.neck,(to===0?.34:-.34),calm);p.torso*=1-.72*calm;}
-    }
-    stage.dataset.scene='B · 세 정거장';
-    stage.dataset.stationJump=poses.some(p=>p.obstacle&&p.air>18)?'over':'ground';
-    ball.hidden=true;fx.hidden=true;
-    dogs.forEach((d,i)=>{
-      const p=poses[i], x=p.x, y=p.base, absent=hidden.has(d), a=stationDogs[i];
-      d.dataset.station=String(p.station);
-      d.dataset.stationX=x.toFixed(1);
-      shadows[i].hidden=absent;
-      shadows[i].style.transform=`translate3d(${x-13}px,${-y+1}px,0) scale(${Math.max(.46,1-p.air*.012)})`;
-      if(!a){
-        d.hidden=absent;
-        if(d.dataset.pose!=='sleep'){d.src=assets[names[i]].sleep;d.dataset.pose='sleep';}
-        d.style.width=width+'px';d.style.height='42px';d.style.zIndex='3';
-        d.style.transform=`translate3d(${x-width/2}px,${-2}px,0)`;
-        return;
-      }
-      d.hidden=true;
-      if(absent){a.svg.setAttribute('hidden','');return;} a.svg.removeAttribute('hidden');
-      const dx=p.neck*8.0, bx=p.torso*5.9, resting=p.hopping?0:Math.sin(ms*.002+i)*.7;
-      const settle=p.hopping?.99:1+Math.sin(ms*.002+i)*.011;
-      a.svg.style.width=width+'px';
-      a.svg.style.transform=`translate3d(${x-width/2}px,${-y-p.air}px,0)`;
-      a.svg.style.zIndex=String(p.obstacle?10:5+i);
-      a.head.setAttribute('transform',`translate(${dx*.60} ${resting}) rotate(${p.neck*4.4} 38 32)`);
-      a.face.setAttribute('transform',`translate(${dx*.64} 0)`);
-      a.body.setAttribute('transform',`translate(${bx*.78} 0) translate(38 56) scale(${settle} 1) translate(-38 -56)`);
-      a.tail.setAttribute('transform',`translate(${-bx*.6} 0) rotate(${p.torso*28+Math.sin(ms*.004+i)*(p.hopping?7:3)} 32 46)`);
-      a.feet.forEach((foot,j)=>foot.setAttribute('transform',`translate(${bx*.32+(p.hopping?(j%2?1:-1)*p.foot*2:0)} ${p.hopping?-(Math.abs(p.foot)*(j<2?2:1)):0})`));
+    const w=stage.clientWidth;if(!w)return;
+    const width=Math.min(58,Math.max(48,w*.16)),rate=Math.max(1,(w/650)**.38);
+    const time=(stationElapsed/rate)%47000;
+    const pair=Math.max(1,story.findIndex(k=>k.t>time)), a=story[pair-1], b=story[pair];
+    const t=clamp((time-a.t)/(b.t-a.t)), p=smooth(t), headEase=smooth(clamp((time-a.t+180)/(b.t-a.t)));
+    const bodyEase=smooth(clamp((time-a.t-190)/Math.max(380,b.t-a.t-190)));
+    const stretch=lerp(a.p[0].stretch,b.p[0].stretch,p);
+    const fading=time<3200?1:time<4500?1-smooth(clamp((time-3200)/1300)):time>42100?smooth(clamp((time-42100)/1850)):0;
+    let chapter=chapters[0][1];for(const [at,n] of chapters)if(time>=at)chapter=n;
+    if(chapter!==chapterName){chapterName=chapter;stage.dataset.scene=chapter;}
+    stage.dataset.storyMs=String(Math.round(time));
+    const tracked=story[pair].p.map((q,i)=>{
+      const prev=a.p[i], moving=Math.abs(q.x-prev.x)>.006;
+      const x=w*lerp(prev.x,q.x,p), turn=lerp(prev.face,q.face,headEase), bodyTurn=lerp(prev.face,q.face,bodyEase);
+      const s=lerp(prev.stretch,q.stretch,p), c=lerp(prev.chew,q.chew,p);
+      const foot=moving?Math.sin((time-a.t)/139+i*.8):0;
+      const lift=moving?Math.pow(Math.max(0,foot),1.5)*(i===0?2.4:4.4)*Math.sin(t*Math.PI)**.28:0;
+      return {x,turn,bodyTurn,s,c,foot,lift,moving};
     });
+    tracked.forEach((q,i)=>{
+      const d=dogs[i], absent=hidden.has(d), rig=stationDogs[i], x=q.x, width2=i===0?width+3:width;
+      d.dataset.stationX=x.toFixed(1);
+      d.dataset.station=i===0&&time<4500?'2':Math.abs(x/w-.15)<.012?'1':Math.abs(x/w-.85)<.012?'3':'0';
+      shadows[i].hidden=absent;
+      shadows[i].style.transform=`translate3d(${x-13}px,${i===1?-4:-2}px,0) scale(${1-q.lift*.045})`;
+      const idea=i===0&&time>=31500&&time<33400;
+      if(i===0&&fading>.001&&!absent){
+        d.hidden=false;d.style.opacity=String(fading);d.style.width=width2+'px';d.style.height='42px';d.style.zIndex='3';
+        if(d.dataset.pose!=='sleep'){d.src=assets[names[i]].sleep;d.dataset.pose='sleep';}
+        d.style.transform=`translate3d(${w*.5-width2/2}px,-2px,0)`;
+      }else {d.hidden=true;d.style.removeProperty('opacity');}
+      if(absent||(i===0&&fading>.998)){rig.svg.setAttribute('hidden','');return;}
+      rig.svg.removeAttribute('hidden');
+      rig.svg.style.opacity=i===0?String(1-fading):'1';
+      rig.svg.style.width=width2+'px';
+      rig.svg.style.transform=`translate3d(${x-width2/2}px,${-(i===1?4:2)-q.lift}px,0)`;
+      rig.svg.style.zIndex=String(5+i);
+      const dx=q.turn*8, bx=q.bodyTurn*5, breath=q.moving?0:Math.sin(ms*.002+i)*.56;
+      const close=i<2&&time>10400&&time<11700?Math.sin(clamp((time-10400)/1300)*Math.PI)*1.65:0;
+      const jaw=q.c*Math.max(0,Math.sin(ms*.016))*2.2;
+      rig.head.setAttribute('transform',`translate(${dx*.60+q.s*4+close*(i===0?-1:1)} ${breath+q.s*6.5-jaw*.23-(idea?1.7:0)}) rotate(${q.turn*4+q.s*12} 38 32)`);
+      rig.face.setAttribute('transform',`translate(${dx*.64} 0)`);
+      rig.body.setAttribute('transform',`translate(${bx*.72-q.s*1.8} ${q.s*1.8}) rotate(${q.s*7} 39 51) translate(38 56) scale(${1+q.s*.15} ${1-q.s*.10}) translate(-38 -56)`);
+      rig.tail.setAttribute('transform',`translate(${-bx*.55} ${-q.s*3}) rotate(${q.bodyTurn*25+Math.sin(ms*.004+i)*(q.moving?8:4)-q.s*19} 32 46)`);
+      rig.feet.forEach((foot,j)=>{
+        const step=q.moving?(j%2?1:-1)*q.foot*2:0;
+        foot.setAttribute('transform',`translate(${bx*.27+step+(j===0||j===2?q.s*4:-q.s*1.5)} ${-Math.max(0,step)*.75})`);
+      });
+      rig.mouth.setAttribute('d',idea?'M35 43a3 2.7 0 1 0 6 0a3 2.7 0 1 0 -6 0Z':q.c>.1?`M34 43q4 ${2+jaw} 8 0`:'M34 43q4 2 8 0');
+      rig.mouth.setAttribute('fill',idea?'#623840':'none');
+      rig.brows.setAttribute('opacity',idea?'1':'0');
+      rig.pouch.setAttribute('opacity',i===0&&time>=32800&&time<39700?'1':'0');
+    });
+    const held=(time>=22300&&time<=29100);
+    ball.hidden=!held;
+    if(held){
+      const tBall=smooth(clamp((time-22500)/4700)), back=smooth(clamp((time-27700)/1400));
+      const bx=w*lerp(lerp(.24,.87,tBall),.79,back);
+      const by=-3-Math.abs(Math.sin(tBall*Math.PI*4))*5*Math.sin(tBall*Math.PI);
+      ball.style.zIndex='12';ball.style.transform=`translate3d(${bx-6}px,${by}px,0) rotate(${bx*3}deg)`;
+    }
+    let reaction='',fxX=.50;
+    if(time>=10750&&time<11600&&!hidden.has(dogs[0])&&!hidden.has(dogs[1])){reaction='♥';fxX=(tracked[0].x+tracked[1].x)/(2*w);}
+    else if(time>=15780&&time<16700&&!hidden.has(dogs[1])&&!hidden.has(dogs[2])){reaction='✦';fxX=(tracked[1].x+tracked[2].x)/(2*w);}
+    else if(time>=31500&&time<33350&&!hidden.has(dogs[0]))reaction='!';
+    fx.hidden=!reaction;
+    if(reaction){fx.textContent=reaction;fx.style.color=reaction==='♥'?'#d36c89':'#ab713e';fx.style.transform=`translate3d(${fxX*w-5}px,20px,0)`;}
+    const useBone=time>=33750&&time<39000&&!hidden.has(dogs[0]);
+    if(useBone){
+      const progress=smooth(clamp((time-33750)/1800)), bite=time>35750?Math.sin(ms*.016)*1.1:0;
+      const consume=clamp((time-37800)/1200), shrink=1-.75*consume;
+      bone.removeAttribute('hidden');
+      bone.style.opacity=String(1-consume);
+      bone.style.transform=`translate3d(${w*.50+lerp(8,-5,progress)}px,${-lerp(12,26,progress)-bite}px,0) rotate(${lerp(9,-14,progress)}deg) scale(${shrink})`;
+    }else bone.setAttribute('hidden','');
   }
 
   const scenes=[
@@ -10258,6 +10322,7 @@ const IGNIS_V236_MASCOT_POSES={"ragon":{"idle":"data:image/webp;base64,UklGRqwYA
   function draw(ms){
     if(!running)return;
     if(preset==='comfort'){stationStep(ms);raf=requestAnimationFrame(draw);return;}
+    for(const d of dogs)d.style.removeProperty('opacity');fx.style.removeProperty('color');
 
     const dt=firstFrame===null?16:Math.min(40,ms-firstFrame);firstFrame=ms;
     if(!start)start=ms;
