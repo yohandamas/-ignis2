@@ -842,7 +842,7 @@
   .bottom-nav{flex-wrap:wrap;}
   #ignisMascotStrip{position:relative;flex:0 0 100%;height:68px;isolation:isolate;display:block;overflow:hidden;background:transparent;}
   #ignisMascotStrip.is-off{height:32px;}
-  #ignisMascotStage{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:transparent;}
+  #ignisMascotStage{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;background:transparent;}
   #ignisMascotStage[hidden]{display:none;}
   #ignisMascotStage .ignis-dog{position:absolute;left:0;bottom:0;width:58px;height:49px;will-change:transform;object-fit:contain;object-position:center bottom;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-drag:none;transform-origin:50% 95%;}
   #ignisMascotStage .ignis-play-ball{position:absolute;left:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#c8e73e;border:1px solid #667916;will-change:transform;}
@@ -857,6 +857,10 @@
   html.ignis-mascot-nav .fab-toast{bottom:calc(var(--ignis-nav-height, 130px) + 222px);}
   body:has(#panelBackdrop.show) #ignisMascotStrip{visibility:hidden;}
   @media(prefers-reduced-motion:reduce){#ignisMascotStrip:not(.motion-opt-in) #ignisMascotStage{display:none;}}
+  .bottom-nav:has(> #ignisMascotStrip){background:transparent;box-shadow:none;border-top-color:transparent;pointer-events:none;isolation:isolate;--ignis-play-height:68px;}
+  .bottom-nav:has(> #ignisMascotStrip.is-off){--ignis-play-height:32px;}
+  .bottom-nav:has(> #ignisMascotStrip)::before{content:'';position:absolute;z-index:-1;inset:calc(var(--ignis-play-height) + 6px) 0 0;background:var(--panel);box-shadow:0 -2px 10px rgba(0,0,0,.12);pointer-events:none;}
+  .bottom-nav:has(> #ignisMascotStrip) > button,#ignisMotionToggle{pointer-events:auto;}
   #ignisMascotStage .ignis-shadow{position:absolute;left:0;bottom:1px;width:26px;height:5px;border-radius:50%;background:rgba(23,28,25,.16);will-change:transform;pointer-events:none;}
   #ignisMascotStage .ignis-dog[hidden]{display:none;}
 </style>
