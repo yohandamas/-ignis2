@@ -131,7 +131,7 @@
     if(!flag)for(const d of dogs)d.style.removeProperty('z-index');
   }
   function stationStep(ms){
-    if(stationLast!==null)stationElapsed+=Math.max(0,ms-stationLast);
+    if(stationLast!==null)stationElapsed+=Math.min(50,Math.max(0,ms-stationLast));
     stationLast=ms;
     const w=stage.clientWidth;
     if(!w)return;
