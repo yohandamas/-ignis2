@@ -639,7 +639,7 @@
     display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 3px var(--bg)) drop-shadow(0 1px 3px rgba(0,0,0,.35));}
   .qc-fab.icon-fab svg{width:34px;height:34px;}
   [data-theme="dark"] .qc-fab.icon-fab,[data-theme="xmas"] .qc-fab.icon-fab,[data-theme="yearend"] .qc-fab.icon-fab{color:#B48CF0 !important;}
-  .fab-mini.fab-my{flex-direction:column;gap:1px;color:var(--brand);font-size:10px;font-weight:800;line-height:1;}
+  .fab-mini.fab-my{color:var(--ink);}
   .fab-mini:active{transform:scale(.94);}
   .fab-mini.spin{animation:fabspin .8s linear infinite;}
   @keyframes fabspin{to{transform:rotate(360deg)}}
@@ -1142,7 +1142,7 @@
   <button id="quickCourtFab" class="qc-fab icon-fab" style="display:none;" aria-label="추가" title="추가"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg></button>
   <!-- v232: ➕추가 위에 맨 위로 · 새로고침(최신 변경 확인) -->
   <div class="fab-mini-stack" id="fabMiniStack">
-    <button type="button" class="fab-mini fab-my" id="fabMyBtn" aria-label="나의 참석 예정 일정" title="나의 참석"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="7" r="3.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 19v-2a7 7 0 0 1 14 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>MY</span></button>
+    <button type="button" class="fab-mini fab-my" id="fabMyBtn" aria-label="나의 참석 예정 일정" title="나의 참석"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="5.2" r="3.5" fill="currentColor"/><path d="M3 22v-4.5a9 8 0 0 1 18 0V22Z" fill="currentColor" mask="url(#fabMyCutout)"/><defs><mask id="fabMyCutout" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0h24v24H0z" fill="white"/><path d="M6.1 19v-5l2.4 2.7 2.4-2.7v5m2.7-5 2.2 2.6 2.2-2.6m-2.2 2.6V19" fill="none" stroke="black" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></mask></defs></svg></button>
     <button type="button" class="fab-mini" id="fabRefreshBtn" aria-label="새로고침(최신 변경 확인)" title="새로고침"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
     <button type="button" class="fab-mini" id="fabTopBtn" aria-label="맨 위로" title="맨 위로"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></button>
   </div>
